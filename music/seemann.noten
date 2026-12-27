@@ -1,0 +1,45 @@
+titel: Holzbein im Fahrtwind
+tempo: 188
+schlaege: 3
+swing: 0.5
+hall: 0.26
+stimme melodie: pfeife laut=0.95 oktave=5 echo=0.15
+stimme quetsche: rechteck laut=0.3 seite=0.25 oktave=5
+stimme chor: chor laut=0.42 oktave=4
+stimme gitarre: zupf laut=0.42 seite=-0.35 oktave=4
+stimme bass: bass laut=1.0 oktave=2
+stimme trommel: schlagzeug laut=0.8
+ablauf: A B A2 C
+
+[A]
+akkorde | Am | Am | G | G | Am | Am | Em | Am |
+melodie | a5! - e5 - a5 - | c6 - b5 - a5 - | b5! - g5 - d5 - | g5 - - - b5 - | c6! - a5 - e5 - | a5 - c6 - e6 - | b5 - g5 - e5 - | a5 - - - . . |
+gitarre | . x x |
+bass    | 1 . . | 5 . . |
+trommel | k . . | s . h |
+
+[B]
+akkorde | F | C | G | Am | F | C | Em | Am |
+melodie | a5! - c6 - f6 - | e6 - c6 - g5 - | d6! - b5 - g5 - | c6 - b5 - a5 - | a5 - f5 - c6 - | g5 - e5 - c6 - | b5 - e5 - g5 - | a5 - - - - - |
+chor    | x - - |
+gitarre | [1 5] [8 5] [10 8] |
+bass    | 1 . 5 | 1 . 5 |
+trommel | k . h | s . h | k . h | s h [s s] |
+
+[A2]
+akkorde | Am | Am | G | G | Am | Am | Em | Am |
+melodie | a5! - e5 - a5 - | c6 - b5 - a5 - | b5! - g5 - d5 - | g5 - - - b5 - | c6! - a5 - e5 - | a5 - c6 - e6 - | b5 - g5 - e5 - | a5 - - - . . |
+quetsche | e5 - c5 - e5 - | a5 - - - e5 - | g5 - d5 - b4 - | d5 - - - g5 - | a5 - e5 - c5 - | e5 - a5 - c6 - | g5 - e5 - b4 - | e5 - - - . . |
+gitarre | . x x |
+bass    | 1 . . | 5 . . |
+trommel | k . h | s . h |
+
+[C]
+akkorde | C | G | Am | Em | F | C | G | G | C | G | Am | Em | F | G | Am | Am |
+chor    | x - - |
+quetsche | e5! - g5 - c6 - | b5 - - - g5 - | c6! - a5 - e5 - | g5 - - - - - | a5 - c6 - f5 - | g5 - - - e5 - | d5 - g5 - b5 - | d6! - - - - - |
+quetsche | e6! - c6 - g5 - | d6 - - - b5 - | c6! - a5 - e5 - | b5 - - - g5 - | a5 - f5 - c6 - | b5 - g5 - d6 - | a5 - - - - - | . . . . . . |
+melodie | . | . | . | . | . | . | . | . | . . c6 - e6 - | . . b5 - d6 - | . . e5 - a5 - | . . e5 - g5 - | . . c6 - f6 - | . . d6 - g6 - | e6! - c6 - a5 - | e5 - - - . . |
+gitarre | [1 5] [8 5] [10 8] |
+bass    | 1 . 5 |
+trommel | kc . . | c . c |

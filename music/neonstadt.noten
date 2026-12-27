@@ -1,0 +1,42 @@
+titel: Nachts um halb drei
+tempo: 124
+schlaege: 4
+hall: 0.32
+stimme melodie: saege laut=0.62 oktave=5 echo=0.32
+stimme melodie2: rechteck laut=0.5 oktave=5 echo=0.35
+stimme laeufer: rechteck laut=0.24 seite=-0.45 oktave=4 echo=0.3
+stimme flaeche: flaeche laut=0.4 oktave=4
+stimme bass: synthbass laut=0.95 oktave=2
+stimme trommel: schlagzeug laut=0.85
+ablauf: A B A C
+
+[A]
+akkorde | Am | F | C | G | Am | F | C | G |
+melodie | a5! - - - e5 - c5 - | a5 - - g5 f5 - c5 - | e5 - - - g5 - c6 - | b5! - - - d5 - g5 - |
+melodie | a5! - - - c6 - e6 - | f6! - - e6 c6 - a5 - | g5 - - - e5 - c5 - | d5 - - - . . . . |
+laeufer | [1 5 8 10]*4 |
+flaeche | x - - - |
+bass    | 1 1 8 1 1 1 8 1 |
+trommel | kh o kch o kh o kch o |
+
+[B]
+akkorde | F | G | Am | Am | F | G | C | E |
+melodie | c6! - a5 - f5 - a5 - | d6! - b5 - g5 - b5 - | c6 - - b5 a5 - e5 - | a5 - - - . . . . |
+melodie | a5 - c6 - f6! - c6 - | b5 - d6 - g6! - d6 - | e6 - - - c6 - g5 - | gis5 - - - b5 - e6 - |
+melodie2 | . . . . . . . . | . . . . . . . . | . . . . . . . . | . . e5 a5 c6 e6 c6 a5 |
+melodie2 | . . . . . . . . | . . . . . . . . | . . . . . . . . | . . . . . . . . |
+laeufer | [8 5 3 5]*4 |
+flaeche | x - - - |
+bass    | 1 . 1 1 . 1 5 8 |
+trommel | kh o ksh o kh ko ksh o | kh o ksh o kh ko ksh [s s] |
+
+[C]
+akkorde | Dm | Am | Dm | Am | F | G | E | E |
+melodie2 | . . d5 f5 a5! - f5 - | . . c5 e5 a5! - e5 - | . . d5 f5 d6! - a5 - | . . c5 e5 c6! - a5 - |
+melodie2 | a5 - f5 - c6 - a5 - | b5 - g5 - d6 - b5 - | e6! - - - b5 - gis5 - | e5 - - - - - . . |
+melodie | . . . . . . . . | . . . . . . . . | . . . . . . . . | . . . . . . . . |
+melodie | f5 - - - a5 - - - | g5 - - - b5 - - - | gis5 - - - e5 - - - | b5 - - - gis5 - e5 - |
+laeufer | [1 5 8 10 12 10 8 5]*2 |
+flaeche | x - - - |
+bass    | 1 - - - - - 1 5 |
+trommel | k . h . c . h . | k . h . c . h h | k . h . c . h . | k . h . c . h h | kh h ch h kh h ch h | kh h ch h kh h ch h | k k k k k k k k | [k s]*4 [s s]*4 |

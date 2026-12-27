@@ -1,0 +1,41 @@
+titel: Kamel im sechsten Gang
+tempo: 126
+schlaege: 4
+swing: 0.5
+hall: 0.3
+stimme melodie: floete laut=0.95 oktave=5 echo=0.22
+stimme antwort: zupf laut=0.7 seite=0.3 oktave=5 echo=0.15
+stimme oud: zupf laut=0.48 seite=-0.35 oktave=4
+stimme flaeche: flaeche laut=0.3 oktave=3
+stimme bass: bass laut=1.0 oktave=2
+stimme darbuka: schlagzeug laut=0.95
+stimme schellen: schlagzeug laut=0.5 seite=0.25
+ablauf: A B A C
+
+[A]
+akkorde | D | D | Eb | D | D | Gm | Eb | D |
+melodie | d5 - eb5 fis5 a5! - g5 fis5 | fis5 - - eb5 d5 - . . | g5 - bb5 - g5 eb5 g5 - | fis5 - - - . . a5 a5 |
+melodie | a5! - bb5 a5 fis5 - g5 a5 | bb5 - a5 g5 d5 - g5 - | eb5 g5 bb5 g5 eb5 - d5 eb5 | d5 - - - - - . . |
+oud     | 1 5 8 5 10 8 5 8 |
+bass    | 1 . . 1 5 . 1 . |
+darbuka | k . i i u . i . | k . i i u [i i] i . |
+
+[B]
+akkorde | Gm | Gm | D | D | Cm | Gm | Eb | D |
+melodie | d6! - bb5 - g5 - bb5 - | a5 g5 a5 bb5 g5 - d5 - | fis5 - a5 - d6! - c6 a5 | fis5 - - - . . g5 a5 |
+melodie | c6! - g5 - eb5 - g5 - | bb5 - - a5 g5 - d5 - | g5 - eb5 - bb5 - g5 - | a5 - fis5 - d5 - - - |
+flaeche | x - - - |
+oud     | [1 5] 8 [3 5] 8 [1 5] 8 [3 5] 8 |
+bass    | 1 . 5 . 1 . 5 8 |
+darbuka | k . i i k . u i | k . i i k u [i i] i |
+schellen | . j . j . j . j |
+
+[C]
+akkorde | D | Cm | D | Cm | Gm | Eb | D | D |
+antwort | d5 fis5 a5! - . . . . | c5 eb5 g5! - . . . . | fis5 a5 d6! - . . . . | eb5 g5 c6! - . . . . | . | . | . | . |
+melodie | . . . . a5 fis5 d5 - | . . . . g5 eb5 c5 - | . . . . d6 a5 fis5 - | . . . . c6 g5 eb5 - |
+melodie | d6! - bb5 - g5 - bb5 - | bb5 - g5 - eb5 - g5 - | a5! - fis5 - g5 fis5 eb5 fis5 | d5 - - - . . . . |
+flaeche | x - - - |
+bass    | 1 . . . 1 . 5 . |
+darbuka | k . u i k . u i | k . u i k i [i i] i |
+schellen | j . j . j . j j |

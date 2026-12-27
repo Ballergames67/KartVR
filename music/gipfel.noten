@@ -1,0 +1,41 @@
+titel: Über den Wolken links
+tempo: 134
+schlaege: 4
+swing: 0.5
+hall: 0.32
+stimme melodie: floete laut=0.95 oktave=5 echo=0.2
+stimme fanfare: blech laut=0.5 seite=0.2 oktave=5 echo=0.15
+stimme glocke: glocke laut=0.42 seite=0.35 oktave=5
+stimme gitarre: zupf laut=0.42 seite=-0.35 oktave=4
+stimme flaeche: flaeche laut=0.34 oktave=4
+stimme bass: bass laut=1.0 oktave=2
+stimme trommel: schlagzeug laut=0.8
+ablauf: A B A C
+
+[A]
+akkorde | D | A | Bm | G | D | A | G | A |
+melodie | a5! - - fis5 d5 - fis5 a5 | e6! - - cis6 a5 - - - | d6 - cis6 b5 fis5 - b5 - | b5 - a5 g5 d5 - g5 - |
+melodie | a5! - - fis5 a5 - d6 - | cis6 - - a5 e5 - a5 - | b5 - d6 - g5 - b5 - | a5 - - - . . a5 a5 |
+gitarre | [1 5] [8 5] [10 5] [8 5] |
+bass    | 1 . 1 5 |
+trommel | kh h sh h kh kh sh h |
+
+[B]
+akkorde | G | D | Em | Bm | G | D | A | A |
+fanfare | d6! - b5 - g5 - b5 d6 | fis6! - - d6 a5 - - - | e6 - b5 - g5 - b5 - | d6 - cis6 - b5 - - - |
+fanfare | d6 - b5 d6 g5 - b5 - | a5 - d6 - fis5 - a5 - | e5 - a5 - cis6 - e6! - | a5 - - - - - . . |
+glocke  | . . . . . . 8 10 |
+flaeche | x - - - |
+gitarre | [1 5 8 5] [10 5 8 5] [1 5 8 5] [10 5 8 5] |
+bass    | 1 [. 1] 5 8 |
+trommel | kh h sh h kh kh sh h | kh h sh h kh kh sh h | kh h sh h kh kh sh h | kh h sh h kh s [s s] s |
+
+[C]
+akkorde | Bm | G | D | A | Bm | G | A | A |
+glocke  | fis6 - d6 - b5 - d6 - | d6 - b5 - g5 - b5 - | a5 - d6 - fis6 - d6 - | e6 - cis6 - a5 - . . |
+glocke  | fis6 - d6 - b5 - d6 - | g6 - d6 - b5 - d6 - | . | . |
+melodie | . | . | . | . | . . . . fis5 - b5 - | . . . . d5 - g5 - | a5! - cis6 - e6 - cis6 - | a5 - - - . e5 fis5 g5 |
+flaeche | x - - - |
+gitarre | . x . x |
+bass    | 1 - - 5 |
+trommel | k . r . k . r . | k . r . k . r . | k . r . k . r . | k . r . k . r . | kh h rh h kh h rh h | kh h rh h kh h rh h | kh h sh h kh h sh h | ko . s s t t m f |

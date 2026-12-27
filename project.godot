@@ -1,0 +1,50 @@
+; Engine configuration file.
+config_version=5
+
+[application]
+
+config/name="KartVR"
+config/icon="res://icon.png"
+run/main_scene="res://scenes/main.tscn"
+config/features=PackedStringArray("4.7", "Mobile")
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+
+[physics]
+
+common/physics_ticks_per_second=72
+
+[rendering]
+
+renderer/rendering_method="mobile"
+textures/vram_compression/import_etc2_astc=true
+anti_aliasing/quality/msaa_3d=2
+
+[shader_globals]
+
+road_blur={
+"type": "float",
+"value": 0.0
+}
+noise_map={
+"type": "sampler2D",
+"value": "res://shaders/noise.res"
+}
+
+[xr]
+
+openxr/enabled=true
+openxr/reference_space=0
+openxr/foveation_level=3
+openxr/foveation_dynamic=true
+openxr/foveation_eye_tracked=false
+openxr/startup_alert=false
+shaders/enabled=true
+
+[autoload]
+
+Net="*res://scripts/net.gd"
+Music="*res://scripts/music.gd"

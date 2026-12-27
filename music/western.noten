@@ -1,0 +1,47 @@
+titel: Kaktus ohne Bremse
+tempo: 150
+schlaege: 4
+swing: 0.5
+hall: 0.22
+stimme melodie: pfeife laut=0.95 oktave=5 echo=0.2
+stimme trompete: blech laut=0.52 seite=0.25 oktave=5 echo=0.12
+stimme banjo: zupf laut=0.46 seite=-0.4 oktave=4
+stimme bass: bass laut=1.0 oktave=2
+stimme trommel: schlagzeug laut=0.8
+ablauf: A A2 B C
+
+[A]
+akkorde | Em | Em | C | G | Em | D | C D | Em |
+melodie | e5 - g5 - b5! - a5 g5 | e5 - - - b4 - . . | c5 - e5 - g5 - e5 c5 | d5 - - - . . b4 d5 |
+melodie | e5 - g5 - b5! - d6 b5 | a5 - fis5 - d5 - fis5 - | g5 - e5 - a5 - fis5 - | e5 - - - . . . . |
+banjo   | [1 5 8 5] [3 5 8 5] [1 5 8 5] [3 5 8 5] |
+bass    | 1 . 5 . |
+trommel | [k . w w] [r . w w] [k . w w] [r . w w] |
+
+[A2]
+akkorde | Em | Em | C | G | Em | D | C D | Em |
+melodie | e5 - g5 - b5! - a5 g5 | e5 - - - b4 - . . | c5 - e5 - g5 - e5 c5 | d5 - - - . . b4 d5 |
+melodie | e5 - g5 - b5! - d6 b5 | a5 - fis5 - d5 - fis5 - | g5 - e5 - a5 - fis5 - | e5 - - - . . b5 b5 |
+trompete | b4 - e5 - g5 - e5 - | g5 - - - e5 - . . | g4 - c5 - e5 - c5 - | b4 - - - . . . . |
+trompete | b4 - e5 - g5 - e5 - | fis5 - d5 - a4 - d5 - | e5 - c5 - d5 - a4 - | b4 - - - . . . . |
+banjo   | [1 5 8 5] [3 5 8 5] [1 5 8 5] [3 5 8 5] |
+bass    | 1 . 5 . |
+trommel | [k . h h] [s . h h] [k . h h] [s . h h] |
+
+[B]
+akkorde | G | D | Am | Em | C | G | B7 | B7 |
+trompete | b5! - - g5 d5 - g5 - | a5 - - fis5 d5 - - - | c6! - - a5 e5 - a5 - | g5 - - b5 e5 - - - |
+trompete | e5 - g5 - c6! - g5 - | d5 - g5 - b5 - g5 - | dis5 - fis5 - b5! - a5 - | b5 - - - . . . . |
+banjo   | [1 5 8 5] [3 5 8 5] [1 5 8 5] [3 5 8 5] |
+bass    | 1 . 5 . | 1 . 5 8 |
+trommel | [k . h h] [s . h h] [k . h h] [s . h h] | [k . h h] [s . h h] [k k h h] [s . s s] |
+
+[C]
+akkorde | Em | C | Em | C | Am | Em | B7 | B7 |
+melodie | . . . . b5! g5 e5 - | . . . . c6! g5 e5 - | . . . . e6! b5 g5 - | . . . . c6! g5 e5 - |
+trompete | e5 g5 b5 - . . . . | e5 g5 c6 - . . . . | g5 b5 e6 - . . . . | g5 c6 e6 - . . . . |
+melodie | c6! - a5 - e5 - a5 - | b5 - g5 - e5 - g5 - | a5 - fis5 - dis5 - fis5 - | b5! - - - . b4 d5 b4 |
+trompete | . | . | . | . |
+banjo   | . x . x |
+bass    | 1 . . 1 5 . . . |
+trommel | k . r . [k k] . r . | k . r . [k k] . r . | k . r . [k k] . r . | k . r . [k k] . r . | [k . h h] [s . h h] [k . h h] [s . h h] | [k . h h] [s . h h] [k . h h] [s . h h] | [k . h h] [s . h h] [k . h h] [s . h h] | k . s s [s s] [s s] [t t] [f f] |

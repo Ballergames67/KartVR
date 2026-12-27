@@ -1,0 +1,16 @@
+# Godot
+.godot/
+/android/
+*.tmp
+
+# Builds und Signaturschlüssel
+/build/
+*.apk
+!/fertig/KartVR.apk
+*.aab
+*.idsig
+*.keystore
+export_credentials.cfg
+
+# Notenbilder und Hörproben, jederzeit neu erzeugbar
+/music/bilder/

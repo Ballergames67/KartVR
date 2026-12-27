@@ -1,0 +1,46 @@
+titel: Schlittenfahrt bergab
+tempo: 122
+schlaege: 4
+hall: 0.42
+stimme melodie: glocke laut=1.0 oktave=5 echo=0.25
+stimme melodie2: floete laut=0.8 oktave=5 echo=0.2
+stimme gegen: chor laut=0.3 seite=0.3 oktave=4
+stimme zupfer: zupf laut=0.4 seite=-0.4 oktave=4
+stimme flaeche: flaeche laut=0.3 oktave=4
+stimme bass: bass laut=0.9 oktave=2
+stimme trommel: schlagzeug laut=0.7
+stimme schellen: schlagzeug laut=0.8 seite=0.2
+ablauf: A B C B
+
+[A]
+akkorde | Em | C | G | D | Em | C | Am | B7 |
+melodie | b5 - e6! - d6 - b5 - | g5 - - - c6 - d6 - | b5 - g5 - d5 - g5 - | a5 - - - fis5 - a5 - |
+melodie | g5 - b5 - e6 - g6! - | e6 - - - c6 - - - | a5 - c6 - e6! - c6 - | b5 - - - dis5 - fis5 - |
+zupfer  | [1 5 8 5] [10 8 5 8] [1 5 8 5] [10 8 5 8] |
+flaeche | x - - - |
+bass    | 1 - - 5 1 - 8 - |
+trommel | k . h . s . h . |
+schellen | j j j j j j j j |
+
+[B]
+akkorde | C | D | Bm | Em | C | D | Em | Em |
+melodie | e5 g5 c6 e6! - d6 c6 - | fis5 a5 d6 fis6! - e6 d6 - | d6 - b5 - fis5 - b5 - | g5 - - - e5 - - - |
+melodie | e6! - d6 c6 g5 - c6 - | d6 - - a5 fis5 - a5 - | b5 - g5 - e5 - g5 - | e5 - - - . . . . |
+gegen   | g4 - - - e5 - - - | a4 - - - fis5 - - - | b4 - - - d5 - - - | b4 - - - g4 - - - |
+gegen   | c5 - - - e5 - - - | d5 - - - a4 - - - | g4 - - - b4 - - - | e5 - - - - - . . |
+zupfer  | [1 5 8 10]*4 |
+bass    | 1 . 1 5 8 . 5 . |
+trommel | k h s h k k s h |
+schellen | [j j] j [j j] j [j j] j [j j] j |
+
+[C]
+akkorde | G | D | Em | C | G | D | C | D |
+melodie2 | d5 - - - b5! - a5 - | a5 - - - fis5 - - - | g5 - - - b5 - - - | c6! - - - g5 - - - |
+melodie2 | d6! - - - b5 - g5 - | a5 - - - d5 - fis5 - | e5 - g5 - c6 - e6 - | d6! - - - - - . . |
+melodie | . . . . . . . . | . . . . . . d6 fis6 | . . . . . . . . | . . . . . . g6 e6 |
+melodie | . . . . . . . . | . . . . . . . . | . . . . . . . . | . . fis6 - a5 - d6 - |
+flaeche | x - - - |
+zupfer  | 1 5 8 5 10 8 5 8 |
+bass    | 1 - - - 5 - - - |
+schellen | j . . . j . j . |
+trommel | . . . . r . . . | . . . . r . . . | . . . . r . . . | . . . . r . r . | k . . . s . . . | k . . . s . . . | k . h . s . h . | k . s . s s [s s] [s s] |

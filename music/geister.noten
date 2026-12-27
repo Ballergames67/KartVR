@@ -1,0 +1,39 @@
+titel: Klopf, klopf, Gespenst
+tempo: 128
+schlaege: 4
+swing: 0.6
+hall: 0.4
+stimme melodie: spieluhr laut=0.85 oktave=5 echo=0.25
+stimme heuler: pfeife laut=0.7 seite=0.3 oktave=5 echo=0.35
+stimme chor: chor laut=0.42 seite=-0.2 oktave=3
+stimme knochen: marimba laut=0.6 seite=-0.3 oktave=4
+stimme bass: bass laut=1.0 oktave=2
+stimme trommel: schlagzeug laut=0.85
+ablauf: A B A C
+
+[A]
+akkorde | Cm | Cm | Ab | G | Cm | Fm | G7 | Cm |
+melodie | c5! - eb5 - g5 - eb5 - | c6! - g5 - eb5 - - - | ab5 - eb5 - c5 - eb5 - | g5 - d5 - b4 - . . |
+melodie | c5! - eb5 - g5 - c6 - | ab5 - f5 - c6 - ab5 - | b5! - g5 - f5 - d5 - | c5 - - - . . . . |
+knochen | 1 . 8 . 5 . 8 . |
+bass    | 1 . 5 . |
+trommel | k . r . k r r . | k . r . k [r r] r . |
+
+[B]
+akkorde | Ab | Eb | Fm | Cm | Ab | Eb | D7 | G7 |
+heuler  | c6 - - - ab5 - - - | bb5 - - - g5 - - - | ab5 - - - f5 - c6 - | g5 - - - - - . . |
+heuler  | eb6! - - - c6 - - - | bb5 - - - eb6 - - - | d6 - c6 - a5 - fis5 - | g5 - - - b5 - - - |
+chor    | x - - - |
+knochen | [1 5] 8 [3 5] 8 [1 5] 8 [3 5] 8 |
+bass    | 1 . 5 . 1 . 5 8 |
+trommel | kh h sh h kh kh sh h | kh h sh h kh kh sh [h h] |
+
+[C]
+akkorde | Cm | G | Cm | G | Fm | Cm | G7 | G7 |
+melodie | c6! g5 eb5 g5 c5 . . . | b5! g5 d5 g5 b4 . . . | c6! g5 eb5 g5 c5 . . . | d6! b5 g5 b5 d5 . . . |
+heuler  | . . . . . . g5 - | . . . . . . d5 - | . . . . . . c6 - | . . . . . . b5 - |
+heuler  | ab5! - - f5 c6 - - - | g5 - - eb5 c6 - - - | . | . |
+melodie | . | . | b5 g5 f5 d5 b5 g5 f5 d5 | g5! - - - . . . . |
+chor    | x - - - |
+bass    | 1 . . . 1 . . . | 1 . . . 5 . . . |
+trommel | k . . . r . r . | k . . . r . r . | k . . . r . r . | k . . . r r [r r] r | k . s . k . s . | k . s . k . s . | kh h sh h kh h sh h | k . t t m m f f |

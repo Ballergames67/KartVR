@@ -1,0 +1,45 @@
+titel: Zuckerwatte im Karussell
+tempo: 184
+schlaege: 3
+swing: 0.5
+hall: 0.2
+stimme melodie: pfeife laut=0.95 oktave=5 echo=0.12
+stimme orgel: rechteck laut=0.3 seite=0.3 oktave=5
+stimme glocke: glocke laut=0.4 seite=-0.25 oktave=5
+stimme umta: blech laut=0.28 seite=-0.3 oktave=4
+stimme bass: bass laut=1.0 oktave=2
+stimme trommel: schlagzeug laut=0.75
+ablauf: A B A2 C
+
+[A]
+akkorde | C | C | G | G | G7 | G7 | C | C |
+melodie | e5! - g5 - c6 - | e6 - - - c6 - | d6! - b5 - g5 - | b5 - - - - - | f5 - g5 - b5 - | d6 - - - b5 - | c6 - g5 - e5 - | c5 - - - . . |
+umta    | . x x |
+bass    | 1 . . | 5 . . |
+trommel | k h h | k h h | k h h | k s s |
+
+[B]
+akkorde | F | C | G7 | C | F | C | G | G7 |
+orgel   | c6! - a5 - f5 - | g5 - c6 - e6 - | d6! - b5 - f5 - | e5 - g5 - c6 - | a5 - c6 - f6! - | e6 - c6 - g5 - | d6 - b5 - d6 - | g5 - - - - - |
+glocke  | . . 8 | . . 10 |
+umta    | . x x |
+bass    | 1 . . | 5 . . |
+trommel | kj h h | k h h | kj h h | k [s s] s |
+
+[A2]
+akkorde | C | C | G | G | G7 | G7 | C | C |
+melodie | e5! - g5 - c6 - | e6 - - - c6 - | d6! - b5 - g5 - | b5 - - - - - | f5 - g5 - b5 - | d6 - - - b5 - | c6 - g5 - e5 - | c6! - - - . . |
+orgel   | c5 - e5 - g5 - | c6 - - - g5 - | b5 - g5 - d5 - | g5 - - - - - | d5 - f5 - g5 - | b5 - - - g5 - | e5 - c5 - g4 - | e5 - - - . . |
+glocke  | 1 . . |
+umta    | . x x |
+bass    | 1 . . | 5 . . |
+trommel | kj h h | k h h | kj h h | k s s |
+
+[C]
+akkorde | Am | Am | E7 | E7 | F | C | G7 | G7 | Am | Am | E7 | Am | F | G7 | C | C |
+glocke  | a5 c6 e6 c6 a5 c6 | e6! - - - c6 - | gis5 b5 e6 b5 gis5 b5 | d6! - - - b5 - | a5 c6 f6 c6 a5 c6 | g5 c6 e6! - c6 - | b5 d6 g5 b5 d6 f6 | g6! - - - . . |
+melodie | . | . | . | . | . | . | . | . |
+melodie | e6! - c6 - a5 - | c6 - - - e5 - | gis5 - b5 - e6 - | c6 - - - a5 - | f6! - c6 - a5 - | d6 - b5 - g5 - | c6! - g5 - e5 - | c5 - . . . . |
+umta    | . x x |
+bass    | 1 . . | 5 . . |
+trommel | k r r | k r r | k r r | k r [r r] |

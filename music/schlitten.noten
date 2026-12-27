@@ -1,0 +1,45 @@
+titel: Schlitten mit Rückenwind
+tempo: 152
+schlaege: 4
+swing: 0.6
+hall: 0.26
+stimme melodie: glocke laut=0.9 oktave=5 echo=0.14
+stimme zweite: floete laut=0.7 seite=0.3 oktave=5 echo=0.12
+stimme blech: blech laut=0.45 seite=-0.2 oktave=4
+stimme zupfer: zupf laut=0.4 seite=-0.35 oktave=4
+stimme bass: bass laut=1.0 oktave=2
+stimme trommel: schlagzeug laut=0.75
+stimme schellen: schlagzeug laut=0.7 seite=0.2
+ablauf: A B A C
+
+[A]
+akkorde | F | Bb | F | C | F | Bb | C | F |
+melodie | c6! - a5 c6 f6 - c6 - | d6 - bb5 - f5 - bb5 - | c6 - a5 - f5 - a5 - | g5 - - - . . c5 c5 |
+melodie | c6! - a5 c6 f6 - a5 - | d6 - f6 - d6 - bb5 - | c6 - g5 - e5 - g5 - | f5 - - - . . . . |
+zupfer  | . x . x |
+bass    | 1 . 5 . |
+trommel | k h s h k h s h |
+schellen | j j j j j j j j |
+
+[B]
+akkorde | Bb | F | C | F | Bb | F | G7 | C |
+zweite  | bb5! - d6 - f6 - d6 - | c6 - - a5 f5 - - - | e5 - g5 - c6 - bb5 g5 | a5 - - - . . c6 c6 |
+zweite  | d6! - bb5 - f5 - bb5 - | a5 - c6 - f6 - c6 - | b5! - d6 - g5 - b5 - | c6 - - - - - . . |
+melodie | . . . . . . . . | . . . . a5 c6 f6 - | . . . . . . . . | . . . . f5 a5 c6 - |
+melodie | . . . . . . . . | . . . . f5 a5 c6 - | . . . . . . . . | . . . . c6 g5 e5 c5 |
+blech   | x - - . |
+zupfer  | [1 5] [8 5] [3 5] [8 5] |
+bass    | 1 . 5 8 |
+trommel | k h s h k k s h |
+schellen | j . j . j . j . |
+
+[C]
+akkorde | Dm | Am | Bb | F | Dm | G7 | C | C |
+zweite  | f5 - a5 - d6! - a5 - | e5 - a5 - c6 - - - | d5 - f5 - bb5! - f5 - | c5 - f5 - a5 - - - |
+melodie | . . . . . . d6 a5 | . . . . . . c6 a5 | . . . . . . bb5 d6 | . . . . . . a5 c6 |
+melodie | d6! a5 f5 a5 d6 a5 f5 a5 | d6! b5 g5 b5 f6 d6 b5 d6 | e6! - c6 - g5 - c6 - | e6 - - - . c5 d5 e5 |
+zweite  | . | . | . | . |
+blech   | x - - - |
+bass    | 1 . . . 5 . . . | 1 . . . 5 . . . | 1 . . . 5 . . . | 1 . . . 5 . . . | 1 . 5 . | 1 . 5 . | 1 . 5 . | 1 . 5 8 |
+trommel | k . r . k . r . | k . r . k . r . | k . r . k . r . | k . r . k . r . | k h s h k h s h | k h s h k h s h | k h s h k h s h | k . s s [s s] s [s s] s |
+schellen | j . j . j . j . |

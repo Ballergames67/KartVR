@@ -1,0 +1,42 @@
+titel: Kokosnuss und Gegenwind
+tempo: 112
+schlaege: 4
+hall: 0.24
+stimme melodie: steel laut=0.95 oktave=5 echo=0.2
+stimme melodie2: marimba laut=1.0 oktave=5 echo=0.25
+stimme zupfer: zupf laut=0.4 seite=0.4 oktave=4
+stimme flaeche: flaeche laut=0.2 seite=-0.3 oktave=4
+stimme bass: bass laut=1.0 oktave=2
+stimme trommel: schlagzeug laut=0.75
+stimme conga: schlagzeug laut=0.75 seite=-0.2
+ablauf: A B A C
+
+[A]
+akkorde | F | Bb | C | F | F | Bb | C7 | F |
+melodie | c5 - . f5 - . a5! - | bb5 - . d6 - . bb5 - | e5 - . g5 - . bb5! - | a5 - - f5 - - . . |
+melodie | c5 - . f5 - . a5! - | d6 - . bb5 - . f5 - | g5 - . e5 - . g5 a5 | f5 - - - - - . . |
+zupfer  | . x . x . . x . |
+bass    | 1 . . 5 . . 8 . |
+trommel | kw w rw kw w kw rw w |
+conga   | u . i i . u i . |
+
+[B]
+akkorde | Dm | Bb | F | C | Dm | Bb | Gm C | F |
+melodie | a5! - f5 d5 - f5 a5 - | bb5 - - f5 - - d5 - | c5 f5 - a5! - f5 c5 - | e5 - - g5 - - . . |
+melodie | a5! - f5 d5 - f5 a5 - | d6! - - c6 - bb5 - . | bb5 - a5 g5 e5 - g5 - | f5 - - - - - . . |
+flaeche | x - - - |
+zupfer  | . x x . x . x . |
+bass    | 1 . . 1 5 . 8 . |
+trommel | kw w rw kw kw w rw [w w] |
+conga   | u . i . u u i i |
+
+[C]
+akkorde | Bb | C | Am | Dm | Bb | C | F | F |
+melodie2 | d5 f5 bb5! f5 d5 f5 bb5 . | e5 g5 c6! g5 e5 g5 c6 . | c5 e5 a5 e5 c6! - a5 - | f5 a5 d6! a5 f5 - . . |
+melodie2 | d5 f5 bb5 f5 d6! - bb5 - | c6 - g5 - e5 - c5 - | f5 - a5 - c6 - a5 - | f5 - - - . . . . |
+melodie | . . . . . . . . | . . . . . . . . | . . . . . . . . | . . . . . . a5 c6 |
+melodie | . . . . . . . . | . . . . e6 - c6 - | a5 - c6 - f6! - c6 - | a5 - - - . . c5 c5 |
+flaeche | x - - - |
+bass    | 1 . . 5 . . 1 . |
+trommel | kw w w w rw w w w | kw w w w rw w kw w |
+conga   | [u u] . i . u [i i] i . |

@@ -1,0 +1,40 @@
+titel: Hinter dem Mond links
+tempo: 132
+schlaege: 4
+hall: 0.48
+stimme melodie: saege laut=0.5 oktave=5 echo=0.35
+stimme melodie2: chor laut=0.8 oktave=5 echo=0.3
+stimme funkeln: glocke laut=0.42 seite=0.4 oktave=5 echo=0.3
+stimme laeufer: rechteck laut=0.22 seite=-0.45 oktave=4 echo=0.3
+stimme flaeche: flaeche laut=0.42 oktave=4
+stimme bass: synthbass laut=0.85 oktave=2
+stimme trommel: schlagzeug laut=0.8
+ablauf: A B C B
+
+[A]
+akkorde | D | A | Bm | G | D | A | G | A |
+melodie | fis5 - - a5 d6! - - - | cis6 - - a5 e5 - - - | d6 - - cis6 b5 - fis5 - | g5 - - - b5 - d6 - |
+melodie | fis6! - - e6 d6 - a5 - | e6 - - d6 cis6 - a5 - | b5 - d6 - g6! - d6 - | e6 - - - cis6 - a5 - |
+laeufer | [1 5 8 10 12 10 8 5]*2 |
+flaeche | x - - - |
+bass    | 1 . 1 . 1 . 1 5 |
+trommel | k h sh h k h sh h |
+
+[B]
+akkorde | G | A | F#m | Bm | G | A | D | D |
+melodie | b5 - d6 - g5 - b5 - | cis6 - e6 - a5 - cis6 - | a5 - cis6 - fis6! - cis6 - | d6 - - - b5 - - - |
+melodie | g6! - fis6 d6 b5 - d6 - | a6! - e6 - cis6 - e6 - | fis6! - - - d6 - a5 - | d6 - - - . . . . |
+funkeln | . . 8 10 . . 12 . |
+laeufer | [1 5 8 10]*4 |
+flaeche | x - - - |
+bass    | 1 1 8 1 1 1 8 5 |
+trommel | kh o ksh o kh o ksh o | kh o ksh o kh kh ksh [s h] |
+
+[C]
+akkorde | Bm | G | D | A | Bm | G | Em | A |
+melodie2 | fis5 - - - b5 - d6 - | d6! - - - - - b5 - | a5 - - - d6 - fis6 - | e6! - - - - - . . |
+melodie2 | fis6! - - - d6 - b5 - | g6! - - - - - d6 - | e6 - b5 - g5 - b5 - | a5 - - - cis6 - e6 - |
+funkeln | 8 . 12 . 10 . 12 . |
+flaeche | x - - - |
+bass    | 1 - - - - - 5 - |
+trommel | k . . . r . . . | k . . . r . . h | k . . . r . . . | k . . . r . h h | k . h . s . h . | k . h . s . h . | k h s h k h s h | k k s s [s s] [s s] [s s] [s s] |

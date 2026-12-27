@@ -1,0 +1,103 @@
+class_name RemoteRacer
+extends Racer
+## Ein Fahrer, der auf einem anderen Gerät gesteuert wird (Mitspieler oder Bot des Hosts).
+## Bei Mitspielern bewegen sich Kopf und Hände mit.
+
+const SMOOTH := 14.0
+
+var is_player := false
+var _to_position := Vector3.ZERO
+var _to_rotation := Quaternion.IDENTITY
+var _model: Node3D
+## Kopf, linke Hand, rechte Hand
+var _limbs: Array[Transform3D] = []
+var _limb_goals: Array = []
+
+
+func setup_model(color: Color, number: int, p_is_player: bool) -> void:
+	is_player = p_is_player
+	_to_position = global_position
+	_to_rotation = global_basis.get_rotation_quaternion()
+	_model = KartModel.create(self, color, number, true, vehicle, character)
+	morph.attach(_model, _model)
+	if not is_player:
+		return
+	_limbs.assign(KartModel.default_limbs(vehicle))
+	_limb_goals = KartModel.default_limbs(vehicle)
+	var label := Label3D.new()
+	label.text = title
+	label.font = UiKit.text_font()
+	label.font_size = 64
+	label.outline_size = 18
+	label.pixel_size = 0.005
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.position.y = 2.2
+	add_child(label)
+
+
+## Gegenstück zu Racer.make_state().
+func receive(s: PackedFloat32Array) -> void:
+	if s.size() != STATE_SIZE and s.size() != STATE_SIZE + 18:
+		return
+	for value in s:
+		if not is_finite(value):
+			return
+	_to_position = Vector3(s[0], s[1], s[2])
+	_to_rotation = Quaternion.from_euler(Vector3(s[3], s[4], 0))
+	speed = clampf(s[5], -40.0, 60.0)
+	distance = s[6]
+	lateral = s[7]
+	spin_left = s[8]
+	boost_left = s[9]
+	shield_left = s[10]
+	if s[11] >= -1.0 and s[11] < Items.NAMES.size():
+		hit_type = int(s[11])
+		hit_length = HIT_TIMES.get(hit_type, HIT_TIME)
+	pull_left = s[12]
+	if is_player and s.size() > STATE_SIZE:
+		for i in 3:
+			var k := STATE_SIZE + i * 6
+			_limb_goals[i] = Transform3D(Basis.from_euler(Vector3(s[k + 3], s[k + 4], s[k + 5])), Vector3(s[k], s[k + 1], s[k + 2]).limit_length(4.0))
+
+
+func velocity() -> Vector3:
+	return Basis(_to_rotation) * Vector3.FORWARD * speed
+
+
+func _process(delta: float) -> void:
+	# Zwischen zwei Nachrichten mit der letzten Geschwindigkeit weiterrechnen.
+	_to_position += velocity() * delta
+	distance += speed * delta
+	var weight := 1.0 - exp(-SMOOTH * delta)
+	var now := global_position.lerp(_to_position + velocity() / SMOOTH, weight)
+	if now.distance_to(_to_position) > 8.0:
+		now = _to_position
+	global_transform = Transform3D(Basis(global_basis.get_rotation_quaternion().slerp(_to_rotation, weight)), now)
+	_count_down_effects(delta)
+	_follow_ride(delta)
+	if _model:
+		_animate(_model, delta)
+	for i in _limbs.size():
+		_limbs[i] = _limbs[i].interpolate_with(_limb_goals[i], weight)
+	if not _limbs.is_empty():
+		# Kopf und Hände der ganzen Figur folgen dem echten Spieler.
+		_model.driver.track(_limbs[0], _limbs[1], _limbs[2])
+
+
+## Gestalt und Höhe folgen aus der Lage auf der Strecke, dafür muss nichts übertragen werden.
+func _follow_ride(delta: float) -> void:
+	var ride := race.track.ride_at(distance)
+	var now := ride.mode if ride else Ride.CAR
+	if now != mode:
+		mode = now
+		_on_change(ride)
+	var before := height
+	height = global_position.y - race.track.frame_at(distance).origin.y if ride else 0.0
+	rise = lerpf(rise, clampf((height - before) / maxf(delta, 0.001), -8.0, 8.0), 1.0 - exp(-8.0 * delta))
+	_show_shadow()
+	_take_ring()
+
+
+## Den Schub meldet das Gerät des Fahrers selbst, hier leuchtet nur der Ring.
+func boost(_seconds := BOOST_TIME) -> void:
+	pass

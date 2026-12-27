@@ -1,0 +1,42 @@
+titel: Blüten im Rückspiegel
+tempo: 120
+schlaege: 4
+swing: 0.5
+hall: 0.34
+stimme melodie: zupf laut=0.95 oktave=5 echo=0.25
+stimme floete: floete laut=0.85 seite=0.2 oktave=5 echo=0.2
+stimme glocke: spieluhr laut=0.4 seite=0.35 oktave=5
+stimme harfe: marimba laut=0.45 seite=-0.35 oktave=4
+stimme flaeche: flaeche laut=0.34 oktave=4
+stimme bass: bass laut=0.95 oktave=2
+stimme trommel: schlagzeug laut=0.8
+ablauf: A B A C
+
+[A]
+akkorde | Am | F | G | Am | Am | F | G | Am |
+melodie | a5! - c6 d6 e6 - d6 c6 | a5 - - c6 a5 - f5 - | g5 - b5 - d6! - b5 g5 | a5 - - - . . e5 g5 |
+melodie | a5! - c6 d6 e6 - g6 e6 | c6 - a5 - f5 - a5 c6 | d6! - b5 - g5 - b5 - | a5 - - - - - . . |
+harfe   | [1 5] 8 [3 5] 8 [1 5] 8 [3 5] 8 |
+bass    | 1 . . 1 5 . . . |
+trommel | f . r . f f r . | f . r . f . r [r r] |
+
+[B]
+akkorde | F | G | Em | Am | F | G | Am | Am |
+floete  | c6 - - a5 f5 - a5 - | b5 - - d6 g5 - - - | g5 - b5 - e6! - d6 b5 | c6 - - b5 a5 - - - |
+floete  | a5 - c6 - f6! - c6 - | d6 - - b5 g5 - b5 - | c6 - a5 - e5 - g5 - | a5 - - - - - . . |
+flaeche | x - - - |
+harfe   | 1 5 8 10 12 10 8 5 |
+glocke  | . . . . . . 8 . |
+bass    | 1 . 5 . 1 . 5 8 |
+trommel | kw w sw w kw kw sw w |
+
+[C]
+akkorde | C | G | Am | Em | F | C | G | G |
+melodie | e5 g5 c6! - . . . . | d5 g5 b5! - . . . . | e5 a5 c6! - . . . . | e5 g5 b5! - . . . . |
+floete  | . . . . e6 c6 g5 - | . . . . d6 b5 g5 - | . . . . e6 c6 a5 - | . . . . b5 g5 e5 - |
+floete  | a5! - c6 - f5 - a5 - | g5 - c6 - e6 - c6 - | d6! - b5 - g5 - b5 - | d6 - - - . . . . |
+melodie | . | . | . | . . . . . d5 e5 g5 |
+glocke  | 8 . . . 12 . . . |
+flaeche | x - - - |
+bass    | 1 . . . 5 . . . |
+trommel | f . w w f . w w | f . w w f f r r |
