@@ -13,7 +13,10 @@ New-Item -ItemType Directory -Force "$Projekt\build" | Out-Null
 $App = "$Projekt\build\KartVR.apk"
 
 function Start-Godot($Protokoll, $Teile) {
-	$p = Start-Process $Godot -ArgumentList (@('--headless', '--path', "`"$Projekt`"", '--xr-mode', 'off') + $Teile) -NoNewWindow -Wait -PassThru -RedirectStandardOutput "$Projekt\build\$Protokoll.log" -RedirectStandardError "$Projekt\build\$Protokoll-fehler.log"
+	$p = Start-Process $Godot -ArgumentList (@('--headless', '--path', "`"$Projekt`"", '--xr-mode', 'off') + $Teile) -NoNewWindow -PassThru -RedirectStandardOutput "$Projekt\build\$Protokoll.log" -RedirectStandardError "$Projekt\build\$Protokoll-fehler.log"
+	# Nicht -Wait: das würde auch auf den Gradle-Dienst warten, der noch Stunden im Hintergrund bleibt
+	[void]$p.Handle
+	$p.WaitForExit()
 	return $p.ExitCode
 }
 
