@@ -370,7 +370,7 @@ func _update_speed(delta: float) -> void:
 		var target := top * gas if gas > 0.05 else 0.0
 		var rate: float = _specs.acceleration if target > speed else coasting
 		if speed > top:
-			rate = 14.0 if not cut else 5.0 if _cut_rush else 34.0
+			rate = 14.0 if not cut else 3.0 if _cut_rush else 34.0
 		speed = move_toward(speed, target, rate * delta)
 
 

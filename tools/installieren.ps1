@@ -10,6 +10,9 @@ if ($App.Length -lt 1MB) {
 	exit 1
 }
 $Adb = "$Ordner\sdk\platform-tools\adb.exe"
+# Wer Android Studio hat, braucht nichts zusätzlich zu laden.
+$Vorhanden = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
+if (-not (Test-Path $Adb) -and (Test-Path $Vorhanden)) { $Adb = $Vorhanden }
 if (-not (Test-Path $Adb)) { & "$PSScriptRoot\einrichten.ps1" -Ordner $Ordner -NurAdb }
 
 Write-Host "App: $($App.FullName)"

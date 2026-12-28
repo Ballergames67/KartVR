@@ -1,6 +1,6 @@
 # KartVR
 
-VR-Kartrennen im Cartoon-Stil für die Meta Quest 3, gebaut mit Godot 4.7. 40 Strecken in zehn Pokalen, 28 Figuren, sechs Karts und drei Motorräder, 12 Items mit zwei Plätzen, Driften, Windschatten, bis zu 12 Fahrer, Teamrennen 6 gegen 6, Grand Prix und Computergegner in drei Stufen. In Passagen wird das Auto zum Flugzeug, U-Boot oder Jetski (neu in 0.6).
+VR-Kartrennen im Fantasy-Stil mit echten Oberflächen für die Meta Quest 3, gebaut mit Godot 4.7. 40 Strecken in zehn Pokalen, 28 Figuren, sechs Karts und drei Motorräder, 12 Items mit zwei Plätzen, Driften, Windschatten, bis zu 12 Fahrer, Teamrennen 6 gegen 6, Grand Prix und Computergegner in drei Stufen. In Passagen wird das Auto zum Flugzeug, U-Boot oder Jetski.
 
 ## Starten
 
@@ -33,6 +33,14 @@ Auf jeder Strecke führen zwei oder drei Passagen durch ein Portal. Dahinter ver
 In Passagen stürzt niemand ab, der Rand ist weich. Geworfene Items folgen dort der Höhe des nächsten Fahrers.
 
 Wo die Passagen liegen, steht in `scripts/track_extras.gd`, die Regeln in `scripts/ride.gd`, die Umgebung in `scripts/ride_world.gd`, die Verwandlung in `scripts/morph.gd`. Bögen, Girlanden, Riesenfiguren und fliegende Schwärme je Strecke stehen in `scripts/decor.gd`. Jede Strecke hat dort auch ihren eigenen Prachtbogen (`bogen_<id>`) und einen Riesen (`riese_<id>`), die ihren Platz selbst suchen.
+
+## Strecken mit Höhe, Gefahren und Abkürzungen
+
+**Verlauf:** Alle Strecken haben Hügel, Senken und eigene Tunnel (`scripts/track_shapes.gd`, `tunnels.gd`). Wo es passt, kommen Loopings, Wendeln, Trichter und Steilkurven dazu (`stunt.gd`, `stunt_world.gd`).
+
+**Gefahren:** Auf jeder Strecke bewegen sich eigene Hindernisse, vom Räumboot bis zur Riesenaxt. Sie laufen nach der Rennzeit und sind deshalb bei allen Mitspielern gleich, ein Treffer kostet eine Sekunde (`hazards.gd`).
+
+**Abkürzungen:** Auf 37 Strecken gibt es unauffällige Nebenwege (`cut.gd`, `cut_world.gd`). Schmale Stege verlangen sauberes Lenken, über Sprünge kommt nur, wer einen Turbo zündet, und im Schlamm bleibt ohne Turbo fast stehen, wer hineinfährt. Schub aus Drift, Windschatten oder Regenbogen reicht für die Sprünge nicht.
 
 ## Spielarten
 
@@ -150,7 +158,7 @@ Dahinter kann ein Name stehen, zum Beispiel `anhoeren vulkanschlund`. Nach Ände
 - `scripts/track_list.gd`: alle Strecken mit Verlauf, Farben, Licht und Deko
 - `scripts/track.gd`: baut Straße, Bande, Brücken und Tunnel
 - `scripts/scenery.gd`, `props.gd`: Landschaft und Deko-Modelle
-- `scripts/toon.gd`, `shaders/`: Cartoon-Material, Grundformen, Himmel, Wasser, Lava. `shaders/noise.res` erzeugt `tools/rauschen.gd`
+- `scripts/toon.gd`, `shaders/`: gemeinsames Material mit den Oberflächen aus `shaders/flaechen.png`, Grundformen, Himmel, Wasser, Lava. `shaders/noise.res` erzeugt `tools/rauschen.gd`
 - `scripts/kart_model.gd`, `kart_rig.gd`, `driver_rig.gd`, `characters.gd`: Fahrzeuge und Figuren
 - `scripts/rear_view.gd`, `mirror.gd`: Rückspiegel. Er zeigt nur die einfachen Fassungen der Modelle
 - `scripts/hud.gd`: Anzeige im Rennen
@@ -166,7 +174,7 @@ Dahinter kann ein Name stehen, zum Beispiel `anhoeren vulkanschlund`. Nach Ände
 
 ## Leistung auf der Quest 3
 
-Ziel sind gleichmäßige 72 Bilder pro Sekunde. Bei Version 0.6 hält die Quest 3 das an 16 gemessenen Stellen auf 8 aufwendigen Strecken, der Grafikchip ist dabei zu 56 bis 95 % ausgelastet (am meisten in der Wasserfallschlucht). Für 90 Bilder reicht es nicht. Hält die Brille 72 nicht, schaltet das Spiel den Rückspiegel aus.
+Ziel sind gleichmäßige 72 Bilder pro Sekunde. Version 0.7 ist auf der Brille noch nicht gemessen. Bei Version 0.6 hielt die Quest 3 das an 16 gemessenen Stellen auf 8 aufwendigen Strecken, der Grafikchip ist dabei zu 56 bis 95 % ausgelastet (am meisten in der Wasserfallschlucht). Für 90 Bilder reicht es nicht. Hält die Brille 72 nicht, schaltet das Spiel den Rückspiegel aus.
 Nach jedem Rennen schreibt es Strecke, Schnitt und Tiefstwert der Bildrate auf. Auslesen per Kabel:
 
 ```
@@ -193,6 +201,14 @@ Auf der Brille muss der Entwicklermodus an sein, und beim ersten Anschließen fr
 Jeder PC signiert mit seinem eigenen Schlüssel. Deshalb lässt sich eine App von PC A nicht mit einer von PC B aktualisieren, das Installieren fragt dann, ob es die alte entfernen soll. Wer das vermeiden will, kopiert `KartVR-Werkzeuge/debug.keystore` vom einen PC auf den anderen. Den Schlüssel nicht ins Repository legen.
 
 Die fertige App in `fertig/` liegt in Git LFS. Sie wird nicht automatisch erneuert: Für eine neue Version `build/KartVR.apk` dorthin kopieren und mit hochladen.
+
+### Schnell packen ohne Gradle
+
+Haben sich nur Skripte, Modelle, Shader oder Klänge geändert, setzt `tools/packen.py` den neuen Inhalt in die Hülle der fertigen App. Es braucht Python, Godot 4.7, die Android-Build-Tools und Java, der Aufruf steht oben in der Datei.
+
+### Prüfen am PC
+
+`tools/test/probe.tscn` lädt Strecken und misst Dreiecke, mit `skript=` fahren Helfer mit: `fahrt.gd` (eigene Runde mit GPS), `gefahren.gd` (Rennen der Computergegner), `abkuerzung.gd` (Zeiten auf den Abkürzungen), `form.gd` (Verlauf). Eigene Szenen: `items.tscn` (alle Items), `drift.tscn`, `mp.tscn` (zweimal starten, mit `-- host` und `-- gast`), `galerie.tscn` (Item-Modelle).
 
 ### Von Hand
 
