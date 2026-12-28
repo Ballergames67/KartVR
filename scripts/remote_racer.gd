@@ -43,7 +43,7 @@ func receive(s: PackedFloat32Array) -> void:
 		if not is_finite(value):
 			return
 	_to_position = Vector3(s[0], s[1], s[2])
-	_to_rotation = Quaternion.from_euler(Vector3(s[3], s[4], 0))
+	_to_rotation = Quaternion.from_euler(Vector3(s[3], s[4], race.track.roll_at(s[6])))
 	speed = clampf(s[5], -40.0, 60.0)
 	distance = s[6]
 	lateral = s[7]
@@ -73,6 +73,9 @@ func _process(delta: float) -> void:
 	if now.distance_to(_to_position) > 8.0:
 		now = _to_position
 	global_transform = Transform3D(Basis(global_basis.get_rotation_quaternion().slerp(_to_rotation, weight)), now)
+	var loop := race.track.loop_at(distance)
+	if loop:
+		global_transform = race.track.frame_at(distance).translated_local(Vector3(lateral, 0, 0))
 	_count_down_effects(delta)
 	_follow_ride(delta)
 	if _model:

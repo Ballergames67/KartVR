@@ -99,6 +99,8 @@ func _free_spots(step: float) -> Array[float]:
 func _is_free(at: float) -> bool:
 	if track.in_zone(at, track.zones("tunnels")) or track.is_open(at, 1.0) or track.is_open(at, -1.0) or track.wall_at(at) < track.wall - 0.1:
 		return false
+	if track.stunts.any(func(stunt: Stunt) -> bool: return at > stunt.from - 30.0 and at < stunt.to + 30.0):
+		return false
 	for ride in track.rides:
 		if at > ride.from - 44.0 and at < ride.to + 44.0:
 			return false

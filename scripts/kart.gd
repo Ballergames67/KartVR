@@ -41,6 +41,7 @@ var _wrong_way := 0.0
 const TURN_LIMIT: Array[float] = [130.0, 72.0, 56.0]
 const SHAKE: Array[float] = [1.0, 0.5, 0.15]
 ## Klang des Motors als Auto, Flugzeug, U-Boot, Jetski
+const LOOP_SPEED := 21.0
 const PITCH: Array[float] = [1.0, 1.3, 0.62, 1.12]
 ## So stark legt sich das eigene Fahrzeug in Passagen in die Kurve. Die Sicht bleibt dabei waagerecht.
 const BANK: Array[float] = [0.0, 0.1, 0.04, 0.07]
@@ -51,6 +52,9 @@ const ROAD_BLUR: Array[float] = [0.0, 1.3, 2.1]
 var _heading := Vector3.FORWARD
 var _fade: MeshInstance3D
 var _dark := 0.0
+## GPS: so lange lenkt und fährt das Fahrzeug selbst
+var auto_left := 0.0
+var _auto_steer := 0.0
 
 
 func setup(p_race: Race, start_distance: float, start_lateral: float) -> void:
@@ -124,6 +128,23 @@ func strong_hand() -> XRController3D:
 	return right_hand if GameSettings.strong_hand_right else left_hand
 
 
+## Lenkeinschlag von -1 bis 1, vom Fahrer oder vom GPS.
+func steering() -> float:
+	return _auto_steer if auto_left > 0.0 else steering_wheel.get_steering()
+
+
+## Das GPS zielt auf einen Punkt voraus, in der Kurve etwas weiter innen, und weicht Gefahren aus.
+func _drive_alone() -> void:
+	var track := race.track
+	var look := clampf(absf(speed) * 0.55, 5.0, 13.0)
+	var lane := clampf(-track.bend_at(distance + look) * 60.0, -track.road * 0.5, track.road * 0.5)
+	if track.ride_at(distance + look) == null:
+		lane = race.hazards.free_lane(self, lane, minf(track.road, track.wall_at(distance + look)) - 1.6, 1.0)
+	var goal := track.frame_at(distance + look) * Vector3(lane, 0, 0) - global_position
+	if goal.x * goal.x + goal.z * goal.z > 1.0:
+		_auto_steer = clampf(angle_difference(yaw, atan2(-goal.x, -goal.z)) * 3.2, -1.0, 1.0)
+
+
 func forward() -> Vector3:
 	return Basis(Vector3.UP, yaw) * Vector3.FORWARD
 
@@ -134,7 +155,10 @@ func velocity() -> Vector3:
 
 ## Kurz schwarz, damit man vom Sturz und vom Zurücksetzen nichts Unangenehmes sieht.
 func _darken(delta: float) -> void:
-	_dark = move_toward(_dark, 1.0 if fall_left > 0.0 and fall_left < FALL_TIME - 0.12 else 0.0, delta / 0.28)
+	# Wer die stärkste Hilfe gegen Übelkeit eingestellt hat, sieht den Looping nicht kopfüber.
+	var loop := race.track.loop_at(distance) if GameSettings.comfort == 2 else null
+	var hide := fall_left > 0.0 and fall_left < FALL_TIME - 0.12 or loop != null and fposmod(distance, race.track.length) < loop.to - 6.0
+	_dark = move_toward(_dark, 1.0 if hide else 0.0, delta / 0.28)
 	_fade.visible = _dark > 0.0
 	(_fade.material_override as StandardMaterial3D).albedo_color.a = _dark
 
@@ -174,9 +198,10 @@ func _tilt() -> float:
 
 ## Neigung des Fahrzeugs gegenüber der Sicht, gedreht um das Lenkrad, damit die Hände am Griff bleiben.
 func body_tilt() -> Transform3D:
-	_bank = lerpf(_bank, steering_wheel.get_steering() * BANK[mode], 0.08)
+	_bank = lerpf(_bank, steering() * BANK[mode], 0.08)
 	_lift_tilt = lerpf(_lift_tilt, clampf(rise * 0.012, -0.08, 0.08) if mode != Ride.CAR else 0.0, 0.08)
-	var turn := Basis(Vector3.BACK, _bank) * Basis(Vector3.RIGHT, _pitch - global_basis.get_euler().x + _lift_tilt)
+	var lean := race.track.roll_at(distance) * forward().dot(-race.track.frame_at(distance).basis.z) if not race.track.loop_at(distance) else 0.0
+	var turn := Basis(Vector3.BACK, _bank + lean) * Basis(Vector3.RIGHT, _pitch - (global_basis.get_euler().x if not race.track.loop_at(distance) else 0.0) + _lift_tilt)
 	return Transform3D(turn, steering_wheel.position - turn * steering_wheel.position)
 
 
@@ -250,13 +275,19 @@ func _process(real_delta: float) -> void:
 	steering_wheel.update(delta, hands.holding_hand)
 	steering_wheel.keyboard_lift = _key(KEY_R, KEY_PAGEUP) - _key(KEY_F, KEY_PAGEDOWN)
 	steering_wheel.update_lift(delta, mode == Ride.PLANE or mode == Ride.SUB)
+	auto_left = maxf(0.0, auto_left - delta)
+	if auto_left > 0.0:
+		_drive_alone()
 	rig.steer = -steering_wheel.angle / steering_wheel.max_angle
 	_darken(delta)
 	if fall_left > 0.0:
 		_fall_step(delta)
 	else:
 		_update_speed(delta)
-		_move(delta)
+		if race.track.loop_at(distance):
+			_loop(delta)
+		else:
+			_move(delta)
 	# Beim eigenen Kart nur sanftes Wackeln: Kreiseln rund um den Kopf wäre unangenehm.
 	var t := spin_left / hit_length
 	var tilt := body_tilt()
@@ -279,6 +310,9 @@ func _update_speed(delta: float) -> void:
 	for hand in [left_hand, right_hand]:
 		if hand.is_button_pressed("ax_button"):
 			brake = 1.0
+	if auto_left > 0.0:
+		gas = 1.0
+		brake = 0.0
 	if not race.can_drive(self):
 		gas = 0.0
 		brake = 0.0
@@ -312,7 +346,7 @@ func _move(delta: float) -> void:
 	var rolling := maxf(absf(speed), 6.0 * _gas) if _at_wall else absf(speed)
 	var turn := minf(rolling / _specs.radius, _specs.grip / maxf(rolling, 1.0))
 	turn = minf(turn, deg_to_rad(TURN_LIMIT[GameSettings.comfort]))
-	yaw += steering_wheel.get_steering() * turn * (-1.0 if speed < 0.0 else 1.0) * delta
+	yaw += steering() * turn * (-1.0 if speed < 0.0 else 1.0) * delta
 
 	var sliding := spin_left > 0.0 and hit_type == Items.FROST
 	_heading = _heading.slerp(forward(), 1.0 - exp(-0.8 * delta)).normalized() if sliding else forward()
@@ -341,10 +375,34 @@ func _move(delta: float) -> void:
 	var climb := atan(slope) * forward().dot(-spot.frame.basis.z)
 	_pitch = lerpf(_pitch, climb, 1.0 - exp(-6.0 * delta))
 	_steer_height(delta, steering_wheel.lift)
-	pos.y = _smooth_height(spot.frame.origin.y + height, slope * velocity().dot(-spot.frame.basis.z) + rise, delta)
+	# In Steilkurven liegt die Straße außen höher.
+	var lean := track.roll_at(spot.offset)
+	pos.y = _smooth_height(spot.frame.origin.y + lateral * sin(lean) + height, slope * velocity().dot(-spot.frame.basis.z) + rise, delta)
 	global_transform = Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, _pitch if GameSettings.comfort == 0 else 0.0), pos)
 	if _over_edge():
 		fall(velocity() * 0.7 + spot.frame.basis.x * signf(lateral) * 3.0)
+
+
+## Im Looping klebt das Fahrzeug an der Fahrbahn, gelenkt wird quer dazu. Zum Anhalten reicht der Schwung nicht.
+func _loop(delta: float) -> void:
+	var track := race.track
+	var flat := track.loop_at(distance)
+	var ahead := atan2(-flat.ahead.x, -flat.ahead.z)
+	speed = maxf(speed, LOOP_SPEED)
+	var turn := minf(speed / _specs.radius, _specs.grip / speed)
+	yaw += steering() * minf(turn, deg_to_rad(TURN_LIMIT[GameSettings.comfort])) * delta
+	# Zurück in Fahrtrichtung ziehen, damit niemand quer aus dem Looping kommt.
+	var off := clampf(angle_difference(ahead, yaw), -0.6, 0.6) * exp(-1.2 * delta)
+	yaw = ahead + off
+	distance += speed * cos(off) * delta
+	var limit := track.wall_at(distance) - 0.8
+	lateral = clampf(lateral - speed * sin(off) * delta + _shove_step(delta), -limit, limit)
+	_heading = forward()
+	_pitch = lerpf(_pitch, 0.0, 1.0 - exp(-6.0 * delta))
+	var frame := track.frame_at(distance).translated_local(Vector3(lateral, 0, 0))
+	global_transform = Transform3D(frame.basis * Basis(Vector3.UP, off), frame.origin)
+	_ride = global_position.y
+	_climb = 0.0
 
 
 ## Gedämpfte Feder, die mit dem Steigtempo der Straße mitläuft: kein Nachhinken am Hang, aber weiche Kuppen.

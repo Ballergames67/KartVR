@@ -60,6 +60,12 @@ func build(p_track: Track) -> void:
 	for mark: Array in spec.get("marks", []):
 		_mark(mark)
 	Hazards.reserve(track, self)
+	var tunnels := Tunnels.new()
+	add_child(tunnels)
+	tunnels.build(track, self)
+	var stunts := StuntWorld.new()
+	add_child(stunts)
+	stunts.build(track, self)
 	decor = Decor.new()
 	add_child(decor)
 	decor.build(track, self, world)
@@ -160,6 +166,10 @@ func _measure() -> void:
 	var reach := int(REACH / CELL)
 	for i in range(0, track.points.size(), 4):
 		var p := track.points[i]
+		# In Steilkurven zählt die Höhe der Innenseite, und ein Looping formt kein Gelände.
+		p.y = track.base[i]
+		if track.loop_at(i * track.spacing):
+			continue
 		var on_bridge := track.in_zone(i * track.spacing, bridges)
 		var under := 0.0
 		if on_bridge:
@@ -192,8 +202,43 @@ func _measure() -> void:
 		_heights[k] = minf(_heights[k], roof[k])
 	_abyss()
 	if not spec.get("space", false):
+		_mounds()
+	if not spec.get("space", false):
 		for ride in track.rides:
 			_carve(ride)
+
+
+## Hebt das Gelände neben Tunneln an, sodass die Straße durch einen Berg führt. Den Deckel baut Tunnels.
+func _mounds() -> void:
+	var list := track.zones("tunnels")
+	for n in list.size():
+		var zone := list[n]
+		if Tunnels.THEMES[Tunnels.theme_of(spec, mini(n, spec.tunnels.size() - 1))].cover != "berg":
+			continue
+		# Andere Teile der Strecke bleiben frei.
+		var others := PackedVector2Array()
+		var middle := (zone.x + zone.y) / 2.0
+		var centre := track.frame_at(middle).origin
+		var reach := (zone.y - zone.x) / 2.0 + track.wall + 60.0
+		for i in range(0, track.points.size(), 5):
+			var away := absf(wrapf(i * track.spacing - middle, -track.length / 2.0, track.length / 2.0)) - (zone.y - zone.x) / 2.0
+			var p := track.points[i]
+			if away > 30.0 and Vector2(p.x - centre.x, p.z - centre.z).length() < reach + 40.0:
+				others.append(Vector2(p.x, p.z))
+		for k in _heights.size():
+			if _clear[k] < track.wall + 6.5 or _clear[k] > track.wall + 46.0:
+				continue
+			var spot := _origin + Vector2(k % _size.x, k / _size.x) * CELL
+			if spot.distance_to(Vector2(centre.x, centre.z)) > reach:
+				continue
+			var found := track.locate_near(Vector3(spot.x, 0, spot.y), middle, int((zone.y - zone.x) / 2.0 / track.spacing) + 4)
+			if found.offset <= zone.x or found.offset >= zone.y:
+				continue
+			var keep := 1.0
+			for other in others:
+				keep = minf(keep, smoothstep(track.wall + 6.0, track.wall + 26.0, other.distance_to(spot)))
+			var top := found.frame.origin.y + Tunnels.cover_height(track, zone, found.offset, absf(found.lateral))
+			_heights[k] = lerpf(_heights[k], maxf(_heights[k], top), keep)
 
 
 ## Formt das Gelände an einer Passage: Schlucht unter dem Flug, Becken um das Wasser.
@@ -670,7 +715,7 @@ func _verge() -> void:
 	var steps := int(track.length / 2.7)
 	for i in steps:
 		var at := (i + _rng.randf_range(-0.3, 0.3)) / steps * track.length
-		if track.in_zone(at, tunnels) or track.ride_at(at) or track.wall_at(at) < track.wall - 0.1:
+		if track.in_zone(at, tunnels) or track.ride_at(at) or track.stunt_at(at) or track.wall_at(at) < track.wall - 0.1:
 			continue
 		for side: float in [-1.0, 1.0]:
 			if track.is_open(at, side):
@@ -690,7 +735,7 @@ func _curve_signs() -> void:
 	var s := 0.0
 	while s < track.length:
 		var bend := track.bend_at(s)
-		if absf(bend) < 0.024 or track.in_zone(s, tunnels) or track.ride_at(s):
+		if absf(bend) < 0.024 or track.in_zone(s, tunnels) or track.ride_at(s) or track.stunt_at(s):
 			s += 5.0
 			continue
 		var frame := track.frame_at(s)

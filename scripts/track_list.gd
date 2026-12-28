@@ -465,8 +465,17 @@ static func title(index: int) -> String:
 ## Verlauf und Aussehen zusammen.
 static func spec(index: int) -> Dictionary:
 	var entry := ALL[index]
-	var whole := entry.merged(TrackLooks.look(entry.id), true).merged(TrackExtras.of(entry.id), true)
+	var whole := entry.merged(TrackLooks.look(entry.id), true).merged(TrackExtras.of(entry.id), true).merged(_shape(entry.id), true)
 	return _grown(whole, whole.get("grow", 1.0))
+
+
+## Tunnel aus TrackShapes kommen zu denen der Strecke dazu.
+static func _shape(id: String) -> Dictionary:
+	var shape := TrackShapes.of(id).duplicate(true)
+	if shape.has("hills"):
+		shape.hills_at = shape.hills
+		shape.erase("hills")
+	return shape
 
 
 ## Macht den Grundriss größer, damit Passagen Platz haben. Breite und Höhe der Straße bleiben.

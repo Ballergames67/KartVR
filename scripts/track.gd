@@ -16,6 +16,12 @@ var rides: Array[Ride] = []
 ## Plätze der Gefahren und die Lücken, die sie in der Bande brauchen
 var hazard_spots: Array[Hazards.Spot] = []
 var _gaps: Array[Vector2] = []
+## Loopings, Wendeln, Trichter und Steilkurven
+var stunts: Array[Stunt] = []
+## Je Punkt: Querneigung (positiv = rechts höher), Höhe des Geländes daneben und 1, wo die Straße frei über dem Boden steht
+var roll := PackedFloat32Array()
+var base := PackedFloat32Array()
+var aloft := PackedByteArray()
 ## Je Punkt: Nummer der Passage + 1, Platz bis zur Bande, Spielraum nach unten und oben
 var _ride_of := PackedByteArray()
 var _half := PackedFloat32Array()
@@ -41,20 +47,21 @@ func _ready() -> void:
 	_start_line()
 	for bridge in zones("bridges"):
 		_bridge(bridge)
-	for tunnel in zones("tunnels"):
-		_tunnel(tunnel)
 	for pad: Vector2 in spec.pads:
 		if ride_at(pad.x * length) == null:
 			_boost_pad(pad)
 	_cliffs()
 
 
-func load_spec(index: int) -> void:
-	spec = TrackList.spec(index)
+func load_spec(index: int, extra := {}) -> void:
+	spec = TrackList.spec(index).merged(extra, true)
 	road = spec.road
 	wall = spec.wall
 	_build_points()
+	_hills()
 	_shape_rides()
+	_insert_stunts()
+	_ease_slopes()
 	hazard_spots = Hazards.plan(self)
 	_gaps = Hazards.gaps(hazard_spots)
 
@@ -101,10 +108,43 @@ func _nearest(world: Vector3, center: int, reach: int, height_weight: float) -> 
 
 
 ## Punkt auf der Strecke. -Z zeigt waagerecht in Fahrtrichtung.
+## In Steilkurven ist die Achse nach rechts geneigt, im Looping dreht sich alles mit.
 func frame_at(offset: float) -> Transform3D:
+	var loop := loop_at(offset)
+	if loop:
+		return loop.loop_frame(fposmod(offset, length))
 	var dir := _sample(offset + 1.0) - _sample(offset - 1.0)
 	dir.y = 0.0
-	return Transform3D(Basis.looking_at(dir), _sample(offset))
+	var level := Basis.looking_at(dir)
+	var lean := roll_at(offset)
+	return Transform3D(level if lean == 0.0 else level * Basis(Vector3.BACK, lean), _sample(offset))
+
+
+## Querneigung in Bogenmaß, positiv heißt rechts höher.
+func roll_at(offset: float) -> float:
+	if roll.is_empty():
+		return 0.0
+	var at := fposmod(offset, length) / spacing
+	var i := int(at) % points.size()
+	return lerpf(roll[i], roll[(i + 1) % points.size()], at - int(at))
+
+
+## Looping an dieser Stelle, sonst null.
+func loop_at(offset: float) -> Stunt:
+	for stunt in stunts:
+		if stunt.kind == Stunt.LOOP:
+			var here := fposmod(offset, length)
+			if here > stunt.from and here < stunt.to:
+				return stunt
+	return null
+
+
+func stunt_at(offset: float) -> Stunt:
+	var here := fposmod(offset, length)
+	for stunt in stunts:
+		if here > stunt.from and here < stunt.to:
+			return stunt
+	return null
 
 
 func height_at(offset: float) -> float:
@@ -112,11 +152,15 @@ func height_at(offset: float) -> float:
 
 
 func slope_at(offset: float) -> float:
+	if loop_at(offset):
+		return 0.0
 	return (_sample(offset + 2.0).y - _sample(offset - 2.0).y) / 4.0
 
 
 ## Vorzeichen und Stärke der Kurve bei offset (positiv = links).
 func bend_at(offset: float) -> float:
+	if not stunts.is_empty() and (loop_at(offset - 6.0) or loop_at(offset + 6.0) or loop_at(offset)):
+		return 0.0
 	var a := _sample(offset + 1.0 - 5.0) - _sample(offset - 1.0 - 5.0)
 	var b := _sample(offset + 1.0 + 5.0) - _sample(offset - 1.0 + 5.0)
 	return Vector2(b.x, b.z).angle_to(Vector2(a.x, a.z)) / 10.0
@@ -310,7 +354,8 @@ func _place_boosts(ride: Ride) -> void:
 
 ## Liegt im Umkreis eine Passage? Dort ist kein Platz für Gefahren, Bögen und Ähnliches.
 func blocks(offset: float, room: float) -> bool:
-	return rides.any(func(ride: Ride) -> bool: return offset > ride.from - FUNNEL - room and offset < ride.to + FUNNEL + room)
+	return rides.any(func(ride: Ride) -> bool: return offset > ride.from - FUNNEL - room and offset < ride.to + FUNNEL + room) \
+		or stunts.any(func(stunt: Stunt) -> bool: return offset > stunt.from - 30.0 - room and offset < stunt.to + 45.0 + room)
 
 
 func in_gap(offset: float) -> bool:
@@ -431,6 +476,293 @@ func in_zone(offset: float, list: Array[Vector2]) -> bool:
 	return list.any(func(zone: Vector2) -> bool: return offset >= zone.x and offset <= zone.y)
 
 
+# --- Höhen und Kunststücke ---
+
+## Hügel und Senken aus TrackShapes, weich ein- und auslaufend.
+func _hills() -> void:
+	for hill: Array in spec.get("hills_at", []):
+		var middle: float = hill[0] * length
+		for i in range(int((middle - hill[1]) / spacing), ceili((middle + hill[1]) / spacing) + 1):
+			var k := posmod(i, points.size())
+			points[k].y += hill[2] * pow(cos(clampf((i * spacing - middle) / hill[1], -1.0, 1.0) * PI / 2.0), 2.0)
+
+
+const STEEP := 0.3
+
+
+## Glättet Stellen, die durch Hügel und Steilkurven zu steil geworden sind. Passagen und Wendeln bleiben, wie sie sind.
+func _ease_slopes() -> void:
+	var n := points.size()
+	for turn in 14:
+		var weak := PackedByteArray()
+		weak.resize(n)
+		var found := false
+		for i in n:
+			if absf(points[(i + 1) % n].y - points[i - 1].y) > STEEP * 2.0 * spacing and not _fixed(i):
+				found = true
+				for k in range(-14, 15):
+					weak[posmod(i + k, n)] = 1
+		if not found:
+			return
+		for pass_ in 24:
+			for i in n:
+				if weak[i] and not _fixed(i):
+					var y := (points[i - 1].y + points[(i + 1) % n].y) / 2.0
+					base[i] += y - points[i].y
+					points[i].y = y
+
+
+func _fixed(i: int) -> bool:
+	return _ride_of[i] > 0 or aloft[i] > 0
+
+
+## Fügt die Elemente aus spec.stunts in die fertige Linie ein, von hinten nach vorn, damit die Lagen stimmen.
+func _insert_stunts() -> void:
+	stunts.clear()
+	var n := points.size()
+	roll.resize(n)
+	roll.fill(0.0)
+	aloft.resize(n)
+	aloft.fill(0)
+	base.resize(n)
+	for i in n:
+		base[i] = points[i].y
+	var before := length
+	## [alte Lage, eingefügte Länge]
+	var added: Array[Vector2] = []
+	var list: Array = spec.get("stunts", []).duplicate()
+	list.sort_custom(func(a: Array, b: Array) -> bool: return a[1] > b[1])
+	for wish: Array in list:
+		var at := roundi(wish[1] * before / spacing)
+		var extras: Dictionary = wish[-1] if wish[-1] is Dictionary else {}
+		var stunt := Stunt.new()
+		stunt.kind = wish[0]
+		stunt.extras = extras
+		var count := 0
+		match stunt.kind:
+			Stunt.BANK:
+				_bank(stunt, at, roundi(wish[2] * before / spacing), extras.get("angle", 27.0))
+			Stunt.LOOP:
+				count = _loop(stunt, at)
+			_:
+				count = _spiral(stunt, at)
+		for other in stunts:
+			other.from += count * spacing
+			other.to += count * spacing
+		stunts.append(stunt)
+		if count > 0:
+			added.append(Vector2(at * spacing, count * spacing))
+			for ride in rides:
+				if ride.from > at * spacing:
+					ride.from += count * spacing
+					ride.to += count * spacing
+					for list_: Array in [ride.rings, ride.ramps, ride.pads]:
+						for i in list_.size():
+							list_[i].x += count * spacing
+	if not added.is_empty():
+		_remap(added, before)
+	# Schubfelder vor dem Looping, damit jeder genug Schwung hat.
+	for stunt in stunts:
+		if stunt.kind == Stunt.LOOP:
+			spec.pads = spec.pads + [Vector2((stunt.from - 9.0) / length, -2.4), Vector2((stunt.from - 9.0) / length, 2.4)]
+	var free: Array = spec.get("bridges", []).duplicate()
+	for stunt in stunts:
+		if stunt.kind == Stunt.HELIX or stunt.kind == Stunt.FUNNEL:
+			# Oben steht die Straße frei, unten trägt sie der Boden.
+			var top := stunt.rise > 0.0
+			free.append([(stunt.from - (14.0 if top else 48.0)) / length, (stunt.to + 48.0 if top else lerpf(stunt.from, stunt.to, 0.8)) / length])
+	spec.bridges = free
+
+
+## Rechnet alle Lagen der Streckenbeschreibung auf die längere Runde um.
+func _remap(added: Array[Vector2], before: float) -> void:
+	var to_new := func(part: float) -> float:
+		var at := part * before
+		for piece in added:
+			if piece.x <= part * before:
+				at += piece.y
+		return at / length
+	spec.rows = spec.rows.map(to_new)
+	spec.pads = spec.pads.map(func(pad: Vector2) -> Vector2: return Vector2(to_new.call(pad.x), pad.y))
+	for key: String in ["drops", "bridges", "tunnels", "cuts"]:
+		if spec.has(key):
+			spec[key] = spec[key].map(func(zone: Array) -> Array:
+				var moved := zone.duplicate()
+				if zone[0] is float:
+					moved[0] = to_new.call(zone[0])
+					moved[1] = to_new.call(zone[1])
+				return moved)
+
+
+## Platz für Rampen vor und hinter einem Element: bis zur nächsten Passage oder dem nächsten Element.
+func _space_around(at: int) -> Vector2i:
+	var room := Vector2i(150, 150)
+	for side in 2:
+		var way := 1 if side == 1 else -1
+		var k := 1
+		while k < 150:
+			var i := posmod(at + way * k, points.size())
+			if _ride_of[i] > 0 or roll[i] != 0.0 or aloft[i] > 0 or i == 0:
+				break
+			k += 1
+		room[side] = maxi(k - 8, 10)
+	return room
+
+
+## Verteilt einen Höhenunterschied weich auf die Strecke davor und danach.
+func _ease_height(at: int, rise: float) -> void:
+	var room := _space_around(at)
+	var part := float(room.x) / (room.x + room.y)
+	var level: float = spec.get("liquid_level", -INF)
+	# Nicht ins Wasser graben: was davor nicht geht, muss danach abgebaut werden.
+	if rise > 0.0 and points[at].y - rise * part < level + 2.0:
+		part = clampf((points[at].y - level - 2.0) / rise, 0.0, part)
+	for k in range(-room.x, room.y + 1):
+		var i := posmod(at + k, points.size())
+		var add := 0.0
+		if k <= 0:
+			add = -rise * part * (1.0 - smoothstep(0.0, room.x, -k))
+		else:
+			add = rise * (1.0 - part) * (1.0 - smoothstep(0.0, room.y, k))
+		points[i].y += add
+		base[i] += add
+
+
+func _insert(at: int, fresh: PackedVector3Array) -> void:
+	var count := fresh.size()
+	var half := _half[at]
+	for i in count:
+		points.insert(at + 1 + i, fresh[i])
+		base.insert(at + 1 + i, fresh[i].y)
+		roll.insert(at + 1 + i, 0.0)
+		aloft.insert(at + 1 + i, 0)
+		_ride_of.insert(at + 1 + i, 0)
+		_half.insert(at + 1 + i, half)
+		_down.insert(at + 1 + i, 0.0)
+		_up.insert(at + 1 + i, 0.0)
+	length = points.size() * spacing
+
+
+## Schiebt die Linie um at herum zur Seite: davor laufend auf -before, danach von after zurück auf 0.
+func _sidestep(at: int, before: float, after: float, reach: int) -> void:
+	var moved := points.duplicate()
+	for k in range(-reach, reach + 1):
+		var i := posmod(at + k, points.size())
+		var dir := points[posmod(i + 1, points.size())] - points[posmod(i - 1, points.size())]
+		var side := Vector3(-dir.z, 0, dir.x).normalized()
+		moved[i] = points[i] + side * (before if k <= 0 else after) * (1.0 - smoothstep(0.0, reach, absi(k)))
+	points = moved
+
+
+const LOOP_HALF := 5.4
+
+
+func _loop(stunt: Stunt, at: int) -> int:
+	stunt.radius = stunt.extras.get("radius", 10.5)
+	var way: float = stunt.extras.get("side", 1.0)
+	stunt.shift = (LOOP_HALF * 2.0 + 1.8) * way
+	var frame := frame_at(at * spacing)
+	# Rund um den Fuß ist die Straße eben.
+	var y := points[at].y
+	for k in range(-60, 61):
+		var i := posmod(at + k, points.size())
+		points[i].y = lerpf(y, points[i].y, smoothstep(14.0, 60.0, absf(k)))
+		base[i] = points[i].y
+	_sidestep(at, -stunt.shift / 2.0, stunt.shift / 2.0, mini(55, mini(_space_around(at).x, _space_around(at).y)))
+	stunt.foot = points[at]
+	stunt.ahead = -frame.basis.z
+	stunt.right = frame.basis.x
+	var count := roundi(TAU * stunt.radius / spacing)
+	stunt.from = at * spacing
+	stunt.to = (at + count) * spacing
+	var fresh := PackedVector3Array()
+	for i in count:
+		fresh.append(stunt.loop_frame(stunt.from + (i + 1) * spacing).origin)
+	_insert(at, fresh)
+	for k in range(-34, count + 35):
+		var i := posmod(at + k, points.size())
+		var away := maxf(maxf(-k, k - count), 0.0)
+		_half[i] = minf(_half[i], lerpf(LOOP_HALF, wall, smoothstep(4.0, 34.0, away)))
+		if k > 0 and k <= count:
+			aloft[i] = 1
+			base[i] = y
+	return count
+
+
+## Wendel (rise über oder unter 0) und Trichter (wird nach innen enger).
+func _spiral(stunt: Stunt, at: int) -> int:
+	var funnel := stunt.kind == Stunt.FUNNEL
+	var turns: int = stunt.extras.get("turns", 1)
+	var outer: float = stunt.extras.get("radius", 37.0 if funnel else 25.0)
+	var inner: float = stunt.extras.get("inner", 16.0 if funnel else outer)
+	stunt.rise = stunt.extras.get("rise", -15.0 if funnel else (9.5 if turns == 1 else 9.0) * turns)
+	var way: float = stunt.extras.get("side", 1.0)
+	var room := _space_around(at)
+	_ease_height(at, stunt.rise)
+	var frame := frame_at(at * spacing)
+	var start := points[at]
+	var side := frame.basis.x * way
+	var ahead := -frame.basis.z
+	stunt.middle = start + side * outer
+	var fresh := PackedVector3Array()
+	var leans := PackedFloat32Array()
+	# Erst fein abtasten, dann gleichmäßig verteilen.
+	var fine := PackedVector3Array()
+	var steps := turns * 720
+	for i in steps + 1:
+		var t := float(i) / steps
+		var a := t * turns * TAU
+		var r := lerpf(outer, inner, smoothstep(0.0, 1.0, t))
+		fine.append(stunt.middle + (-side * cos(a) + ahead * sin(a)) * r + Vector3.UP * stunt.rise * (t if not funnel else smoothstep(0.0, 1.0, t) * 0.5 + t * 0.5))
+	var total := 0.0
+	for i in steps:
+		total += fine[i].distance_to(fine[i + 1])
+	var count := roundi(total / spacing)
+	var passed := 0.0
+	var k := 0
+	for i in range(1, count + 1):
+		var goal := total * i / count
+		while k < steps - 1 and passed + fine[k].distance_to(fine[k + 1]) < goal:
+			passed += fine[k].distance_to(fine[k + 1])
+			k += 1
+		fresh.append(fine[k].lerp(fine[k + 1], clampf((goal - passed) / maxf(fine[k].distance_to(fine[k + 1]), 0.001), 0.0, 1.0)))
+		leans.append(float(i) / count)
+	if inner < outer:
+		_sidestep(at, 0.0, (outer - inner) * way, mini(80, room.y))
+	_insert(at, fresh)
+	stunt.from = at * spacing
+	stunt.to = (at + count) * spacing
+	# Nach innen geneigt: die Außenseite liegt höher.
+	var tilt := deg_to_rad(stunt.extras.get("angle", 27.0 if funnel else 9.0)) * -way
+	for i in count:
+		var p := at + 1 + i
+		var ease := smoothstep(0.0, 26.0, i) * (1.0 - smoothstep(count - 26.0, count, i))
+		roll[p] = tilt * ease
+		aloft[p] = 1
+		if funnel:
+			_half[p] = minf(_half[p], lerpf(wall, 7.6, ease))
+	return count
+
+
+## Steilkurve: innen bleibt die Straße unten, außen steigt sie an. Man fährt hinauf und wieder hinunter.
+func _bank(stunt: Stunt, from: int, to: int, angle: float) -> void:
+	from -= 14
+	to += 14
+	stunt.from = from * spacing
+	stunt.to = to * spacing
+	var sum := 0.0
+	for i in range(from, to, 4):
+		sum += bend_at(i * spacing)
+	var way := signf(sum)
+	stunt.extras = stunt.extras.merged({way = way})
+	var ease := minf(34.0, (to - from) * 0.46)
+	for i in range(from, to + 1):
+		var k := posmod(i, points.size())
+		var t := smoothstep(0.0, ease, i - from) * smoothstep(0.0, ease, to - i)
+		roll[k] = deg_to_rad(angle) * way * t
+		points[k].y += (wall + 0.5) * sin(deg_to_rad(angle) * t)
+
+
 # --- Bauteile ---
 
 func _surface() -> void:
@@ -512,7 +844,7 @@ func _barrier() -> void:
 				continue
 			var a := frame_at(length * i / count) * Vector3(side * (wall_at(length * i / count) + 0.45), 0, 0)
 			var b := frame_at(length * (i + 1) / count) * Vector3(side * (wall_at(length * (i + 1) / count) + 0.45), 0, 0)
-			var basis_along := Basis.looking_at(b - a) * Basis(Vector3.UP, PI if side < 0.0 else 0.0)
+			var basis_along := Basis.looking_at(b - a, frame_at(length * (i + 0.5) / count).basis.y) * Basis(Vector3.UP, PI if side < 0.0 else 0.0)
 			# Außen in Kurven ist die Bande länger als die Mitte: Teile entsprechend strecken.
 			places.append(Transform3D(basis_along.scaled_local(Vector3(1, 1, a.distance_to(b) / gap)), (a + b) * 0.5))
 			colors.append(palette[(i / 2) % palette.size()])
@@ -560,6 +892,16 @@ func _cliffs() -> void:
 	Toon.scatter(self, Props.mesh("kante_" + spec.get("edge", "stein")), null, marks, [], 70.0, 70.0, 260.0)
 
 
+## Pfeiler je Bande, alle anderen Strecken bekommen welche aus Stein.
+const PILLARS := {
+	rope = "pillar_rope", neon = "pillar_neon", log = "pillar_log", energie = "pillar_energie", western = "pillar_western", zirkus = "pillar_zirkus",
+	ring = "pillar_ring", bausteine = "pillar_bausteine", moos = "pillar_moos",
+	mine = "pfeiler_holz", fass = "pfeiler_holz", zaun = "pfeiler_holz", bambus = "pfeiler_holz", pilz = "pfeiler_holz", girlande = "pfeiler_holz", buecher = "pfeiler_holz",
+	eisen = "pfeiler_stahl", leitplanke = "pfeiler_stahl", absperrung = "pfeiler_stahl", modul = "pfeiler_stahl", star = "pfeiler_stahl",
+	candy = "pfeiler_bunt", keks = "pfeiler_bunt",
+}
+
+
 ## Pfeiler unter der Brücke, außer wo unten die Strecke verläuft.
 func _bridge(zone: Vector2) -> void:
 	var places: Array[Transform3D] = []
@@ -579,25 +921,4 @@ func _bridge(zone: Vector2) -> void:
 			if free:
 				places.append(Transform3D(frame.basis, top))
 		along += 14.0
-	Toon.scatter(self, Props.mesh("pillar_" + spec.barrier), null, places)
-
-
-func _tunnel(zone: Vector2) -> void:
-	var inner := []
-	var outer := []
-	var w := wall + 1.0
-	for i in 13:
-		var angle := PI * i / 12.0
-		inner.append(Vector2(cos(angle) * w, sin(angle) * w * 0.8 - 0.3))
-		outer.append(Vector2(-cos(angle) * (w + 1.4), sin(angle) * (w + 1.4) * 0.8 - 0.3))
-	var stone: Color = spec.ground[0]
-	extrude(inner, Toon.paint(), zone.x, zone.y, stone.darkened(0.15))
-	extrude(outer, Toon.paint(), zone.x, zone.y, stone.lightened(0.05))
-	var arches: Array[Transform3D] = []
-	var lamps: Array[Transform3D] = []
-	var count := roundi((zone.y - zone.x) / 9.0)
-	for i in count + 1:
-		var frame := frame_at(lerpf(zone.x, zone.y, float(i) / count))
-		(arches if i in [0, count] else lamps).append(frame.scaled_local(Vector3(w, w * 0.8, w)))
-	Toon.scatter(self, Props.mesh("portal_" + spec.barrier), null, arches)
-	Toon.scatter(self, Props.mesh("rib_" + spec.barrier), null, lamps)
+	Toon.scatter(self, Props.mesh(PILLARS.get(spec.barrier, "pfeiler_stein")), null, places)

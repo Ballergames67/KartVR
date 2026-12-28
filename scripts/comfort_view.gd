@@ -66,7 +66,7 @@ func update(kart: Kart, delta: float) -> void:
 	var goal := smoothstep(8.0, 40.0, turn)
 	goal = maxf(goal, clampf(jolt / 24.0, 0.0, 0.8))
 	goal = maxf(goal, smoothstep(0.8, 4.0, lift) * 0.7)
-	if kart.spin_left > 0.0 or kart.fall_left > 0.0:
+	if kart.race.track.loop_at(kart.distance) or kart.spin_left > 0.0 or kart.fall_left > 0.0:
 		goal = 1.0
 	# Schnell da, langsam wieder weg, damit der Rand nicht pumpt.
 	need = lerpf(need, goal, 1.0 - exp(-delta / (0.12 if goal > need else 0.6)))

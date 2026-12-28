@@ -103,6 +103,14 @@ func lathe(profile: Array, segments: int, c: Color, skin: int, gloss := 0.0, wob
 		return dir * r + Vector3.UP * p.y, c, skin, gloss, tint)
 
 
+## Drehkörper mit Fuß bei at.
+func lathe_at(at: Vector3, profile: Array, segments: int, c: Color, skin: int, gloss := 0.0, size := 1.0) -> void:
+	var before := place
+	place = before * Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * size), at)
+	lathe(profile, segments, c, skin, gloss)
+	place = before
+
+
 ## Klumpen: Kugel mit Radien und Rauschen.
 func blob(at: Vector3, size: Vector3, c: Color, skin: int, gloss := 0.0, rough := 0.0, seed_ := 0, fine := 1.0, tint := Callable()) -> void:
 	_noise.seed = seed_
