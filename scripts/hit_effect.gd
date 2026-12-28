@@ -51,7 +51,7 @@ func start(type: int, length: float) -> void:
 		return
 	set_process(true)
 	_rim.visible = true
-	(_rim.material_override as ShaderMaterial).set_shader_parameter("color", ItemModels.COLORS[type] if type >= 0 else Color.WHITE)
+	(_rim.material_override as ShaderMaterial).set_shader_parameter("color", ItemModels.COLORS[type] if type >= 0 and type < ItemModels.COLORS.size() else Color.WHITE)
 	# Dinge am Rand des Blickfelds, die Mitte bleibt frei.
 	_edge.visible = type >= 0
 	if type >= 0:

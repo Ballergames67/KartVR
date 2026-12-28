@@ -126,6 +126,8 @@ func _choose_lane() -> float:
 		var wide := 2.2 if shot.type == Items.SLIME else 4.0
 		if fposmod(shot.offset - here, track.length) < 24.0 and absf(shot.lateral - lane) < wide:
 			lane = shot.lateral + (wide + 0.6) * (1.0 if lane >= shot.lateral else -1.0)
+	if ride == null:
+		lane = race.hazards.free_lane(self, lane, limit, 0.55 + skill.dodge * 0.45)
 	return clampf(lane, -limit, limit)
 
 

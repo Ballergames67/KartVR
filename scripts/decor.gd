@@ -102,6 +102,9 @@ func _is_free(at: float) -> bool:
 	for ride in track.rides:
 		if at > ride.from - 44.0 and at < ride.to + 44.0:
 			return false
+	for spot in track.hazard_spots:
+		if absf(spot.offset - at) < 16.0:
+			return false
 	var frame := track.frame_at(at)
 	var here := frame.origin
 	# Der Blick auf den Riesen bleibt frei.

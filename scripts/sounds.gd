@@ -38,6 +38,11 @@ static func stream(kind: String) -> AudioStreamWAV:
 			"morph_back": _cache[kind] = _make(0.45, 1200, 380, 0.08)
 			"ring": _cache[kind] = _make(0.28, 1250, 1900, 0.0)
 			"splash": _cache[kind] = _make(0.5, 700, 160, 0.85)
+			"stampf": _cache[kind] = _make(0.55, 95, 30, 0.45)
+			"zisch": _cache[kind] = _make(1.2, 420, 160, 0.9)
+			"kling": _cache[kind] = _make(0.35, 1700, 2300, 0.15)
+			"laser": _cache[kind] = _make(0.4, 1900, 320, 0.05)
+			"wind": _cache[kind] = _make(2.4, 300, 200, 0.93)
 			"engine": _cache[kind] = _engine()
 	return _cache[kind]
 

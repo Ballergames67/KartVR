@@ -2,13 +2,15 @@ class_name Racer
 extends Node3D
 ## Gemeinsames von Spieler und Gegnern: Fortschritt, Treffer, Turbo, Schild, Item.
 
+## Treffer durch eine Gefahr der Strecke, siehe Hazards. Steht hinter allen Items.
+const HAZARD := 20
 const HIT_TIME := 1.3
 const BOOST_TIME := 1.6
 const SHIELD_TIME := 6.0
 ## So lange ist man nach einem Treffer sicher.
 const SAFE_TIME := 1.5
 ## Manche Items wirken anders oder kürzer als das übliche Kreiseln.
-const HIT_TIMES := {Items.FROST: 1.9, Items.WHIRL: 1.5, Items.GLOVE: 0.8}
+const HIT_TIMES := {Items.FROST: 1.9, Items.WHIRL: 1.5, Items.GLOVE: 0.8, HAZARD: 1.0}
 ## Boxhandschuh: seitliches Tempo, das in einer halben Sekunde abklingt. Vor einer offenen Kante stärker.
 const SHOVE := 22.0
 const PULL_TIME := 3.0
@@ -58,6 +60,8 @@ var team := -1
 var hit_type := Items.NONE
 var hit_length := HIT_TIME
 var _shove := 0.0
+## Schub zur Seite in Metern pro Sekunde, von Böen und Sog
+var wind := 0.0
 var _fall_push := Vector3.ZERO
 var _pull: PullBeam
 var _effect: HitEffect
@@ -169,7 +173,7 @@ func _back_on_track() -> void:
 
 ## Weg zur Seite in diesem Bild, nach einem Schlag mit dem Boxhandschuh.
 func _shove_step(delta: float) -> float:
-	var step := _shove * delta
+	var step := (_shove + wind) * delta
 	_shove = move_toward(_shove, 0.0, SHOVE * 2.0 * delta)
 	return step
 

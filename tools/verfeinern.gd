@@ -177,6 +177,8 @@ func _work(job: Dictionary) -> void:
 			parts[r] = PackedInt32Array()
 		parts[r].append(t)
 
+	# Selbst gebaute Modelle (tools/modellbau.gd) bringen ihre Oberfläche schon mit.
+	var given: Variant = arrays[Mesh.ARRAY_TEX_UV]
 	var uv := PackedVector2Array()
 	uv.resize(n)
 	var source := PackedInt32Array(range(n))  # Eckpunkt, von dem Bewegung und Ähnliches übernommen wird
@@ -203,6 +205,8 @@ func _work(job: Dictionary) -> void:
 		tone /= tris.size() * 3.0
 		var size := high - low
 		var skin := surface(kin, Color(tone, 1.0), tone.a < 0.8)
+		if given != null and given[corners[tris[0]]].x > 0.5:
+			skin = given[corners[tris[0]]].x - 1.0
 		var code := skin + 1.0
 		if skin == 2.0 and maxf(size.x, size.z) > size.y * 1.3:
 			code += 0.25 if size.x > size.z else 0.5

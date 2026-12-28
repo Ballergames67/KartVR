@@ -21,6 +21,7 @@ const LAST_CALL := 60.0
 @onready var menu: SettingsMenu = $Kart/Menu
 
 var world: RideWorld
+var hazards: Hazards
 var racers: Array[Racer] = []
 var boxes: Array[ItemBox] = []
 var shots: Dictionary[String, ItemShot] = {}
@@ -62,6 +63,9 @@ func _ready() -> void:
 	world.kart = kart
 	_place_item_boxes()
 	_line_up()
+	hazards = Hazards.new()
+	add_child(hazards)
+	hazards.build(self, $Scenery)
 	waiting = Net.in_race
 	menu.setup(self)
 	if Net.in_race or Net.autostart:

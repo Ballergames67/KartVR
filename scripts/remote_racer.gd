@@ -50,7 +50,7 @@ func receive(s: PackedFloat32Array) -> void:
 	spin_left = s[8]
 	boost_left = s[9]
 	shield_left = s[10]
-	if s[11] >= -1.0 and s[11] < Items.NAMES.size():
+	if s[11] >= -1.0 and (s[11] < Items.NAMES.size() or int(s[11]) == HAZARD):
 		hit_type = int(s[11])
 		hit_length = HIT_TIMES.get(hit_type, HIT_TIME)
 	pull_left = s[12]

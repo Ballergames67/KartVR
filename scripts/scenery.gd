@@ -59,6 +59,7 @@ func build(p_track: Track) -> void:
 	world.build(track, self)
 	for mark: Array in spec.get("marks", []):
 		_mark(mark)
+	Hazards.reserve(track, self)
 	decor = Decor.new()
 	add_child(decor)
 	decor.build(track, self, world)

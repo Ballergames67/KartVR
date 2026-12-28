@@ -13,6 +13,9 @@ var length := 0.0
 var points := PackedVector3Array()
 var spacing := 1.0
 var rides: Array[Ride] = []
+## Plätze der Gefahren und die Lücken, die sie in der Bande brauchen
+var hazard_spots: Array[Hazards.Spot] = []
+var _gaps: Array[Vector2] = []
 ## Je Punkt: Nummer der Passage + 1, Platz bis zur Bande, Spielraum nach unten und oben
 var _ride_of := PackedByteArray()
 var _half := PackedFloat32Array()
@@ -52,6 +55,8 @@ func load_spec(index: int) -> void:
 	wall = spec.wall
 	_build_points()
 	_shape_rides()
+	hazard_spots = Hazards.plan(self)
+	_gaps = Hazards.gaps(hazard_spots)
 
 
 ## Sucht nur in der Nähe von hint (Meter). So bleibt man auf der Brücke oder darunter,
@@ -303,6 +308,15 @@ func _place_boosts(ride: Ride) -> void:
 		k += 1
 
 
+## Liegt im Umkreis eine Passage? Dort ist kein Platz für Gefahren, Bögen und Ähnliches.
+func blocks(offset: float, room: float) -> bool:
+	return rides.any(func(ride: Ride) -> bool: return offset > ride.from - FUNNEL - room and offset < ride.to + FUNNEL + room)
+
+
+func in_gap(offset: float) -> bool:
+	return _gaps.any(func(gap: Vector2) -> bool: return absf(offset - gap.x) < gap.y)
+
+
 # --- Verlauf ---
 
 func _build_points() -> void:
@@ -494,7 +508,7 @@ func _barrier() -> void:
 	var palette: Array = Props.BARRIER_COLORS[spec.barrier]
 	for side: float in [-1.0, 1.0]:
 		for i in count:
-			if is_open(length * (i + 0.5) / count, side) or ride_at(length * (i + 0.5) / count):
+			if is_open(length * (i + 0.5) / count, side) or ride_at(length * (i + 0.5) / count) or in_gap(length * (i + 0.5) / count):
 				continue
 			var a := frame_at(length * i / count) * Vector3(side * (wall_at(length * i / count) + 0.45), 0, 0)
 			var b := frame_at(length * (i + 1) / count) * Vector3(side * (wall_at(length * (i + 1) / count) + 0.45), 0, 0)
