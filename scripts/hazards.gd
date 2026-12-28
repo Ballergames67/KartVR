@@ -218,7 +218,14 @@ func _build_roll(spot: Spot) -> void:
 func _build_walk(spot: Spot) -> void:
 	_gates(spot)
 	for i: int in spot.wish.herd:
-		_add(spot, spot.wish.model)
+		var node := _add(spot, spot.wish.model)
+		# Tiere haben eine zweite Fassung mit laufenden Beinen, beim Warten zeigt sich die stehende.
+		if ModelIndex.WHERE.has(spot.wish.model + "_lauf"):
+			var body := Node3D.new()
+			spot.root.add_child(body)
+			node.reparent(body, false)
+			body.add_child(Props.single_piece(spot.wish.model + "_lauf"))
+			spot.nodes[-1] = body
 	if spot.wish.get("rails", false):
 		var parts := []
 		var w := spot.half + 2.0
@@ -404,6 +411,9 @@ func _show_walk(spot: Spot, t: float) -> void:
 		var node := spot.nodes[i]
 		var pace: float = spot.wish.speed
 		var y: float = spot.wish.get("lift", 0.0) + _hop(spot, i, t)
+		if node.get_child_count() == 2 and node.get_child(0) is not MeshInstance3D:
+			node.get_child(0).visible = at.z == 0.0
+			node.get_child(1).visible = at.z != 0.0
 		var way := at.z if at.z != 0.0 else soon.z
 		if way == 0.0:
 			way = -signf(at.x)
