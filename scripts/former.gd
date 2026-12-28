@@ -119,7 +119,9 @@ static func fine_arch(form: String, tones: Array, radius: float, leg: float, det
 	var beam := form in ["holz", "tempel", "gold", "neon"]
 	var block: float = {holz = 5.2, tempel = 2.3, gold = 4.0, neon = 3.4}.get(form, 1.0)
 	var blocks := roundi(total / block)
-	var rows := blocks * 3 if beam else roundi(total / (0.5 if form == "wolke" and near else 0.75 if near else 2.0))
+	# Reihen je Balkenstück: Fuge, Anfang, Ende. Gold und Holz tragen am Stoß ein breites Band, das braucht zwei mehr.
+	var steps: Array = [0.0, 0.075, 0.08, 0.92, 0.925] if form in ["gold", "holz"] else [0.0, 0.05, 0.95]
+	var rows := blocks * steps.size() if beam else roundi(total / (0.5 if form == "wolke" and near else 0.75 if near else 2.0))
 	var layer: int = {holz = 2, tempel = 1, neon = 12, koralle = 1, wolke = 5}.get(form, 0)
 	var noise := _noise(9, 0.35)
 	var bumps := _noise(4, 0.75, true)
@@ -130,11 +132,11 @@ static func fine_arch(form: String, tones: Array, radius: float, leg: float, det
 		var way := u * total
 		var number := 0
 		var step := 0
-		if beam: # je Stück drei Reihen: Fuge, Anfang, Ende
+		if beam:
 			var row := roundi(u * rows)
-			number = row / 3
-			step = row % 3
-			way = (number + [0.0, 0.05, 0.95][step]) * total / blocks
+			number = row / steps.size()
+			step = row % steps.size()
+			way = (number + float(steps[step])) * total / blocks
 		var angle := PI - clampf((way - leg) / radius, 0.0, PI)
 		var out_ := Vector3(cos(angle), sin(angle), 0)
 		var middle := out_ * radius + Vector3.DOWN * maxf(0.0, maxf(leg - way, way - total + leg))
@@ -144,12 +146,12 @@ static func fine_arch(form: String, tones: Array, radius: float, leg: float, det
 			var at := BEAM[roundi(v * BEAM.size()) % BEAM.size()]
 			var odd := fposmod(number * 0.618, 1.0)
 			var color := look[(number * 7 + number / 3) % look.size()] if form != "holz" else look[number % 2].lerp(look[2], odd * 0.6)
-			var joint := step == 0
+			var joint := step == 0 or (steps.size() == 5 and step in [1, 4])
 			var size := Vector2(1.15, 1.3)
 			var hide := 0.55 if joint else 0.0
 			match form:
 				"holz":
-					size = Vector2(0.9, 1.1) * (1.14 if joint else 1.0)
+					size = Vector2(0.9, 1.1) * (1.09 if joint else 1.0)
 					if joint: # Eisenband um den Stoß
 						color = Color("#4a4550")
 						hide = 0.2
@@ -158,8 +160,8 @@ static func fine_arch(form: String, tones: Array, radius: float, leg: float, det
 					if at.x > 0.8 and odd > 0.45:
 						color = color.lerp(look[3], 0.75) # Moos obenauf
 				"gold":
-					size *= 1.22 if joint else 0.94
-					color = Color(look[0].lerp(look[1], odd) if not joint else look[2], 0.5)
+					size *= 1.05 if joint else 0.94
+					color = Color(look[0].lerp(look[1], odd) if not joint else look[2].lerp(look[0], 0.35), 0.5)
 					hide = 0.0 if joint else 0.12
 				"neon":
 					size *= 0.9 if joint else 1.0
