@@ -807,16 +807,16 @@ func _surface() -> void:
 		var parts := ceili((span.y - span.x) / 160.0)
 		for i in parts:
 			extrude([Vector2(-w, 0), Vector2(w, 0)], m, lerpf(span.x, span.y, float(i) / parts), lerpf(span.x, span.y, float(i + 1) / parts))
-		extrude([Vector2(w, 0), Vector2(w, -1.3), Vector2(-w, -1.3), Vector2(-w, 0)], Toon.paint(), span.x, span.y, under)
+		extrude([Vector2(w, 0), Vector2(w, -1.3), Vector2(-w, -1.3), Vector2(-w, 0)], Toon.paint(), span.x, span.y, under, 5)
 	# Abbruchkanten an den Portalen schließen.
 	for ride in rides:
 		for at: float in [ride.from, ride.to]:
-			Toon.instance(Toon.combine([[Toon.box(Vector3(w * 2.0, 1.34, 0.5)), Toon.at(0, -0.69, 0), under]]), self, frame_at(at))
+			Toon.instance(Toon.combine([[Toon.box(Vector3(w * 2.0, 1.34, 0.5)), Toon.at(0, -0.69, 0), under, 5]]), self, frame_at(at))
 
 
 ## Zieht ein Profil (x = rechts, y = oben) an der Strecke entlang.
 ## Von links nach rechts gezeichnet zeigt die Fläche nach oben.
-func extrude(profile: Array, material: Material, from: float, to: float, color := Color.WHITE) -> void:
+func extrude(profile: Array, material: Material, from: float, to: float, color := Color.WHITE, skin := -1) -> void:
 	var verts := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var uvs := PackedVector2Array()
@@ -836,7 +836,7 @@ func extrude(profile: Array, material: Material, from: float, to: float, color :
 			for v: Vector2 in [a, b]:
 				verts.append(frame * Vector3(v.x, v.y, 0))
 				normals.append(normal)
-				uvs.append(Vector2.ZERO if painted else Vector2(v.x, along))
+				uvs.append(Vector2(skin + 1.0, 0.0) if painted else Vector2(v.x, along))
 				tangents.append_array([frame.basis.x.x, frame.basis.x.y, frame.basis.x.z, 1.0])
 				colors.append(color)
 	var row := (profile.size() - 1) * 2
@@ -875,19 +875,34 @@ func _barrier() -> void:
 			places.append(Transform3D(basis_along.scaled_local(Vector3(1, 1, a.distance_to(b) / gap)), (a + b) * 0.5))
 			colors.append(palette[(i / 2) % palette.size()])
 	var near: ArrayMesh = Props.mesh("barrier_" + spec.barrier)
-	# Aufwendige Banden bekommen kleinere Kacheln, damit nur die nächsten Teile fein gezeichnet werden.
+	# Die Kacheln sind kleiner als die Sichtweite der feinen Teile, sonst stünde direkt neben einem die grobe Fassung.
+	# Aufwendige Banden bekommen noch kleinere, damit nur die nächsten Teile fein gezeichnet werden.
 	var heavy := near.surface_get_array_index_len(0) / 3.0 * 85.0 / gap > 60000.0
-	Toon.scatter(self, near, Props.mesh("barrier_" + spec.barrier, 0.4), places, colors, 50.0 if heavy else 85.0, 36.0 if heavy else 48.0, 280.0)
+	Toon.scatter(self, near, Props.mesh("barrier_" + spec.barrier, 0.4), places, colors, 34.0 if heavy else 52.0, 42.0 if heavy else 56.0, 280.0)
 
 
+## Aufgemaltes Schachbrett, drei Reihen tief, mit weißem Strich davor und dahinter
 func _start_line() -> void:
-	var line := []
-	var tiles := int(road)
-	for x in range(-tiles, tiles):
-		for z in 2:
-			line.append([Toon.box(Vector3(1, 0.02, 1)), Toon.at(x + 0.5, 0.03, z - 0.5),
-				Color.WHITE if (x + z) % 2 == 0 else Color(0.08, 0.08, 0.1)])
-	Toon.instance(Toon.combine(line), self, frame_at(0))
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var tiles := roundi(road * 2.0 / 0.8)
+	var size := road * 2.0 / tiles
+	var lay := func(from: Vector2, to: Vector2, color: Color) -> void:
+		for at: Vector2 in [from, Vector2(to.x, from.y), to, from, to, Vector2(from.x, to.y)]:
+			tool.set_color(color)
+			tool.set_normal(Vector3.UP)
+			tool.set_uv(Vector2(8.0, 0.0)) # Asphalt, siehe look.gdshaderinc
+			tool.add_vertex(Vector3(at.x, 0.035, at.y))
+	for x in tiles:
+		for z in 3:
+			var from := Vector2(-road + x * size, (z - 1.5) * size)
+			lay.call(from, from + Vector2(size, size), Color(0.93, 0.93, 0.95) if (x + z) % 2 == 0 else Color(0.09, 0.09, 0.12))
+	for side: float in [-1.0, 1.0]:
+		var middle := side * size * 1.85
+		lay.call(Vector2(-road, middle - 0.11), Vector2(road, middle + 0.11), Color(0.93, 0.93, 0.95))
+	tool.index()
+	tool.set_material(Toon.paint())
+	Toon.instance(tool.commit(), self, frame_at(0))
 
 
 func _boost_pad(pad: Vector2) -> void:

@@ -26,13 +26,13 @@ const WATERS: Dictionary[String, Array] = {
 const ARCHES: Dictionary[String, Array] = {
 	stein = [["#a89a8c", "#8f8379", "#bcae9c", "#79c457"], false, "fels"], sand = [["#e0a468", "#cf8a4f", "#f0bd80", "#d99658"], false, "fels"],
 	eis = [["#bfe8ff", "#8fd0f8", "#e8f8ff", "#a8dcff"], false, "kristall"], lava = [["#3b3240", "#2c2632", "#ff7a22", "#4a3f50"], false, "fels"],
-	kristall = [["#b06bff", "#5fc4ff", "#ff7ad9", "#6ff0c8"], true, "kristall"], wolke = [["#ffffff", "#eaf3ff", "#fff2e2", "#dfeaff"], false, "ball"],
-	koralle = [["#ff7f6e", "#ff9ec4", "#ffb35c", "#c47aff"], false, "ball"], tempel = [["#d9cfae", "#c4b88f", "#e8dfc0", "#7fb05a"], false, "block"],
-	neon = [["#2c2750", "#ff3cb4", "#2c2750", "#3cf0ff"], true, "block"], bonbon = [["#ff6fae", "#ffffff", "#ffd35c", "#7fdcff"], false, "ball"],
-	block = [["#ff5a5a", "#ffd23c", "#4aa8ff", "#5fd86a"], false, "block"], stern = [["#ffd95c", "#b38aff", "#7fe4ff", "#ff9ae0"], true, "ball"],
-	gold = [["#ffc83a", "#e6a21c", "#fff0b0", "#d98f1a"], false, "block"], holz = [["#a9703f", "#8d5a30", "#c08850", "#7a4d2b"], false, "block"],
+	kristall = [["#b06bff", "#5fc4ff", "#ff7ad9", "#6ff0c8"], true, "kristall"], wolke = [["#ffffff", "#eaf3ff", "#fff2e2", "#dfeaff"], false, "wolke"],
+	koralle = [["#ff7f6e", "#ff9ec4", "#ffb35c", "#c47aff"], false, "koralle"], tempel = [["#d9cfae", "#c4b88f", "#e8dfc0", "#7fb05a"], false, "tempel"],
+	neon = [["#2c2750", "#ff3cb4", "#2c2750", "#3cf0ff"], true, "neon"], bonbon = [["#ff6fae", "#ffffff", "#ffd35c", "#7fdcff"], false, "bonbon"],
+	block = [["#ff5a5a", "#ffd23c", "#4aa8ff", "#5fd86a"], false, "block"], stern = [["#ffd95c", "#b38aff", "#7fe4ff", "#ff9ae0"], true, "stern"],
+	gold = [["#ffc83a", "#e6a21c", "#fff0b0", "#d98f1a"], false, "gold"], holz = [["#a9703f", "#8d5a30", "#c08850", "#7a4d2b"], false, "holz"],
 	spuk = [["#4c4468", "#5d5480", "#7fe07a", "#3b3452"], false, "fels"], mond = [["#c9ccd8", "#a9adbd", "#e2e4ec", "#6ff2e0"], false, "fels"],
-	pilz = [["#e8504a", "#ffffff", "#8a5cff", "#4fd6ff"], false, "ball"], party = [["#ff4f8f", "#ffd23c", "#3cc8ff", "#7fe05a"], true, "ball"],
+	pilz = [["#e8504a", "#ffffff", "#8a5cff", "#4fd6ff"], false, "pilz"], party = [["#ff4f8f", "#ffd23c", "#3cc8ff", "#7fe05a"], false, "ball"],
 }
 
 ## Deko je Thema, jeweils [Modell, Anzahl, Größe von, bis].

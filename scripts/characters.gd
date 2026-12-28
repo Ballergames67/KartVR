@@ -4,30 +4,30 @@ class_name Characters
 
 const ALL: Array[Dictionary] = [
 	{id = "fuchs", name = "Funke", jaw = 0.42},
-	{id = "baer", name = "Brummel", jaw = 0.40},
-	{id = "hase", name = "Haken", jaw = 0.36},
-	{id = "katze", name = "Mika", jaw = 0.40},
+	{id = "baer", name = "Brummel", jaw = 0.22},
+	{id = "hase", name = "Haken", jaw = 0.18},
+	{id = "katze", name = "Mika", jaw = 0.20},
 	{id = "wolf", name = "Frost", jaw = 0.42},
-	{id = "panda", name = "Bambu", jaw = 0.36},
-	{id = "loewe", name = "Leopold", jaw = 0.42},
-	{id = "waschbaer", name = "Bandit", jaw = 0.38},
-	{id = "affe", name = "Koko", jaw = 0.40},
-	{id = "stier", name = "Toro", jaw = 0.32},
-	{id = "einhorn", name = "Glitzer", jaw = 0.30},
+	{id = "panda", name = "Bambu", jaw = 0.18},
+	{id = "loewe", name = "Leopold", jaw = 0.20},
+	{id = "waschbaer", name = "Bandit", jaw = 0.26},
+	{id = "affe", name = "Koko", jaw = 0.24},
+	{id = "stier", name = "Toro", jaw = 0.20},
+	{id = "einhorn", name = "Glitzer", jaw = 0.22},
 	{id = "krokodil", name = "Schnapp", jaw = 0.42},
-	{id = "frosch", name = "Quax", jaw = 0.34},
+	{id = "frosch", name = "Quax", jaw = 0.22},
 	{id = "hai", name = "Flosse", jaw = 0.38},
 	{id = "drache", name = "Zünder", jaw = 0.42},
-	{id = "trixi", name = "Trixi", jaw = 0.36},
+	{id = "trixi", name = "Trixi", jaw = 0.28},
 	{id = "krake", name = "Kapitän Tinte", jaw = 0.25},
-	{id = "pinguin", name = "Pingo", jaw = 0.40},
-	{id = "eule", name = "Schuhu", jaw = 0.35},
-	{id = "huhn", name = "Gockel", jaw = 0.40},
+	{id = "pinguin", name = "Pingo", jaw = 0.30},
+	{id = "eule", name = "Schuhu", jaw = 0.24},
+	{id = "huhn", name = "Gockel", jaw = 0.30},
 	{id = "lola", name = "Lola", jaw = 0.22},
 	{id = "olaf", name = "Olaf", jaw = 0.20},
 	{id = "kosmo", name = "Kosmo", jaw = 0.00},
 	{id = "roboter", name = "Schraubi", jaw = 0.30},
-	{id = "alien", name = "Zorp", jaw = 0.30},
+	{id = "alien", name = "Zorp", jaw = 0.20},
 	{id = "geist", name = "Schauer", jaw = 0.40},
 	{id = "mumie", name = "Wickel", jaw = 0.32},
 	{id = "kuerbis", name = "Kürbert", jaw = 0.00},
@@ -41,9 +41,10 @@ static func title(index: int) -> String:
 
 
 ## Bewegter Fahrer. vehicle: 0 Kart, 1 Motorrad, -1 stehend (Menü, Siegertreppe).
-static func driver(index: int, color: Color, vehicle := 0) -> DriverRig:
+## big nimmt die feinste Fassung (Menü).
+static func driver(index: int, color: Color, vehicle := 0, big := false) -> DriverRig:
 	var rig := DriverRig.new()
-	rig.setup(index, color, vehicle)
+	rig.setup(index, color, vehicle, big)
 	return rig
 
 

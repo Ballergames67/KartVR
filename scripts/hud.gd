@@ -13,7 +13,7 @@ const SHOWS: Dictionary[String, Array] = {
 	"3": ["start_3", 0.75], "2": ["start_2", 0.75], "1": ["start_1", 0.75], "LOS!": ["start_los", 0.95], "ZIEL!": ["ziel", 0.8],
 	"GETROFFEN!": ["band_rot", 0.8], "Treffer!": ["band_gruen", 0.8], "Abgewehrt!": ["band_blau", 0.8],
 	"LETZTE RUNDE!": ["band_gold", 0.95], "Falsche Richtung!": ["umkehren", 0.7],
-	"WINDSCHATTEN!": ["band_gruen", 0.7], "GEKLAUT!": ["band_gruen", 0.8], "BEKLAUT!": ["band_rot", 0.8]}
+	"WINDSCHATTEN!": ["band_gruen", 0.7], "TRICK!": ["band_gold", 0.7], "RAKETENSTART!": ["band_gold", 0.85], "REKORD!": ["band_gold", 0.85], "GEKLAUT!": ["band_gruen", 0.8], "BEKLAUT!": ["band_rot", 0.8]}
 
 var race: Race
 var _board: Node3D
@@ -32,7 +32,6 @@ var _small: Label3D
 var _shown := ""
 ## Ort der Meldungen: im Kart unter dem Rückspiegel, auf dem Motorrad darüber
 var _home := Vector3(0, 1.72, -3.0)
-var _lap_seen := 1
 var _clock := 0.0
 var _party := 0.0
 var _bits: Bits
@@ -91,9 +90,6 @@ func update(place: int, count: int, lap: int, laps: int, seconds: float, extra :
 	_write(_lap, "Runde %d/%d" % [lap, laps])
 	_write(_time, "%d:%04.1f" % [int(seconds) / 60, fmod(seconds, 60.0)])
 	_write(_extra, extra)
-	if lap > _lap_seen and lap < laps:
-		race.say("Runde %d" % lap, 1.4)
-	_lap_seen = maxi(lap, _lap_seen)
 	_place_dots()
 
 
@@ -221,6 +217,8 @@ func say(text: String) -> void:
 		_party = 6.0
 	elif key == "LETZTE RUNDE!":
 		_burst(18)
+	elif key in ["TRICK!", "REKORD!", "RAKETENSTART!"]:
+		_burst(8)
 
 
 func clear() -> void:

@@ -146,6 +146,11 @@ static func _add_surface(mesh: ArrayMesh, parts: Array, material: Material) -> v
 			fill.resize(arrays[Mesh.ARRAY_VERTEX].size())
 			fill.fill(Color(part[2], 0.0 if part[2].a > 1.0 else 1.0))
 			colors.append_array(fill)
+			if part.size() > 3: # Oberfläche als viertes, sonst rät der Shader sie aus der Farbe
+				var skin := PackedVector2Array()
+				skin.resize(fill.size())
+				skin.fill(Vector2(part[3] + 1.0, 0.0))
+				skins.append_array(skin)
 		skins.resize(points.size())
 		for i: int in arrays[Mesh.ARRAY_INDEX]:
 			indices.append(start + i)

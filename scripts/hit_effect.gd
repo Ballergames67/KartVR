@@ -31,6 +31,7 @@ func setup(camera: Camera3D = null) -> void:
 	_rim = Toon.instance(Toon.ball(0.6), camera)
 	_rim.material_override = shader
 	_rim.visible = false
+	RearView.hide_from_mirror(_rim)
 	var multi := MultiMesh.new()
 	multi.transform_format = MultiMesh.TRANSFORM_3D
 	multi.use_colors = true
@@ -38,6 +39,7 @@ func setup(camera: Camera3D = null) -> void:
 	_edge = MultiMeshInstance3D.new()
 	_edge.multimesh = multi
 	_edge.visible = false
+	RearView.hide_from_mirror(_edge)
 	camera.add_child(_edge)
 
 
@@ -55,10 +57,10 @@ func start(type: int, length: float) -> void:
 	# Dinge am Rand des Blickfelds, die Mitte bleibt frei.
 	_edge.visible = type >= 0
 	if type >= 0:
-		var kind: String = {Items.SLIME: "tropfen", Items.DYNAMITE: "wolke", Items.HOMING: "wolke", Items.FROST: "scherbe", Items.WHIRL: "blatt"}.get(type, "stern")
+		var kind: String = {Items.SLIME: "tropfen", Items.DYNAMITE: "qualm", Items.HOMING: "qualm", Items.FROST: "scherbe", Items.WHIRL: "blatt"}.get(type, "stern")
 		_edge.multimesh.mesh = ItemModels.part("bit_" + kind)
 		for i in EDGE:
-			_edge.multimesh.set_instance_color(i, Color("a13ce8") if type == Items.SLIME else (Color(0.25, 0.22, 0.24) if kind == "wolke" else Color.WHITE))
+			_edge.multimesh.set_instance_color(i, Color("a13ce8") if type == Items.SLIME else (Color(0.25, 0.22, 0.24) if kind == "qualm" else Color.WHITE))
 
 
 func _process(delta: float) -> void:
@@ -87,8 +89,13 @@ func _process(delta: float) -> void:
 				shape = Basis(Vector3.BACK, turn + PI / 2)
 				big *= 1.6
 			Items.DYNAMITE, Items.HOMING:
-				place *= 1.0 + t * 0.2
-				big *= 1.3
+				# Schwaden ziehen nach außen weg, quellen auf und zerreißen, jede etwas anders.
+				var own := absf(sin(i * 5.7))
+				place *= 1.0 + t * (0.45 + 0.5 * own)
+				place.z += 0.1 * own
+				shape = Basis(Vector3.BACK, turn + PI / 2 + (own - 0.5) * 1.2 + t * (own - 0.5) * 2.0)
+				big *= (0.75 + 0.45 * own) * (0.8 + 0.9 * t)
+				_edge.multimesh.set_instance_color(i, Color(0.62, 0.55, 0.52).lerp(Color(0.36, 0.33, 0.35), own) * Color(1, 1, 1, clampf(0.5 - 0.12 * own - t * 0.55, 0.0, 1.0)))
 			_:
 				shape = shape * Basis(Vector3.BACK, _age * 4.0)
 		_edge.multimesh.set_instance_transform(i, Transform3D(shape.scaled(Vector3.ONE * maxf(size * big, 0.001)), place))

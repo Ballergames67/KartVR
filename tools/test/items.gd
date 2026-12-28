@@ -41,11 +41,16 @@ func _ready() -> void:
 	ok(k.hands.receive(Items.TRIPLE), "Item 1"); ok(k.hands.receive(Items.SHIELD), "Item 2"); ok(not k.hands.receive(Items.OIL), "drittes Item abgelehnt")
 	ok(k.hands.ready_item() == -1, "Roulette läuft"); await secs(1.6)
 	ok(k.hands.ready_item() == Items.TRIPLE and k.item_uses == 3, "Dreifach bereit")
-	for i in 3: k.hands._use(); ok(k.boost_left > 0, "Schub %d" % (i + 1)); k.boost_left = 0
+	for i in 3:
+		await secs(0.05); ok(k.hands._icon.mesh == Items.mesh(Items.TRIPLE, 3 - i), "Halter zeigt %d Raketen" % (3 - i))
+		k.hands._use(); ok(k.boost_left > 0, "Schub %d" % (i + 1)); k.boost_left = 0
 	ok(k.item == Items.SHIELD and k.item_next == -1 and k.item_uses == 1, "zweites rückt nach")
 	k.hands._use(); ok(k.shield_left > 4.9 and k.item == -1, "Schild 5 s")
 	Net.hit(k.id, b[0].id, Items.BOWLING); ok(k.shield_left == 0.0 and k.spin_left == 0.0, "Schild fängt Treffer")
 	await secs(0.7); Net.hit(k.id, b[0].id, Items.BOWLING); ok(k.spin_left > 0.0, "nächster Treffer zählt")
+	# Geklauter Dreifach-Turbo mit zwei Nutzungen im hinteren Platz behält sie beim Aufrücken
+	k.item = -1; k.item_next = -1; k.hands.receive(Items.OIL, 1); k.hands.receive(Items.TRIPLE, 2); k.spend()
+	ok(k.item == Items.TRIPLE and k.item_uses == 2, "geklaute Nutzungen bleiben"); k.drop_item()
 	# Rakete als Letzter
 	for i in b.size(): put(b[i], 60.0 + i * 25)
 	put(k, 20); k.hands.receive(Items.ROCKET); await secs(1.5)

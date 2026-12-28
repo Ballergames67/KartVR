@@ -23,7 +23,10 @@ var _lean := 0.0
 var _drift_time := 0.0
 var _model: Node3D
 var _passed: Cut
+var _started := false
+var _jumped := false
 var _cut_start := Vector3.ZERO
+var _horn_ready := 0.0 ## Rennzeit, ab der wieder gehupt wird
 
 
 ## index zählt von 0 (vorne am Start) bis count - 1.
@@ -49,8 +52,12 @@ func _process(real_delta: float) -> void:
 		return
 	var track := race.track
 	var target := 0.0
+	if not _started and race.can_drive(self):
+		_started = true
+		if randf() < skill.dodge * 0.5:
+			kick(randf_range(0.4, 0.9))
 	if race.can_drive(self) or finish_place > 0:
-		var gap := race.lead_distance - distance
+		var gap := _rubber_band()
 		target = top_speed + clampf(gap * 0.05, -skill.wait, skill.catch_up)
 		target *= Ride.PACE[mode]
 		target -= absf(track.bend_at(distance + 9.0)) * skill.corner * (1.0 if mode == Ride.CAR else 0.5)
@@ -70,6 +77,7 @@ func _process(real_delta: float) -> void:
 	if rocket_left > 0.0:
 		rate = 34.0
 	if spin_left > 0.0:
+		rate = 26.0 # Ein Treffer bremst Gegner so hart wie den Spieler.
 		target = minf(speed, 10.0) if hit_type == Items.GLOVE else 0.0
 		if hit_type == Items.FROST:
 			rate = 3.0
@@ -90,6 +98,7 @@ func _process(real_delta: float) -> void:
 	if _think <= 0.0:
 		_think = 0.25
 		_lane = _choose_lane()
+		_maybe_honk()
 	var before := lateral
 	if spin_left <= 0.0:
 		lateral = move_toward(lateral, _lane, (4.5 if mode == Ride.CAR else 7.0) * (0.35 if oil_left > 0.0 else 1.0) * delta * clampf(speed / 10.0, 0.0, 1.0))
@@ -101,6 +110,7 @@ func _process(real_delta: float) -> void:
 		var wide := track.wall_at(distance) - 0.8
 		lateral = clampf(lateral, -wide, wide)
 	_steer_height(delta, (_level - height) / 1.2)
+	_maybe_trick()
 	_show_shadow()
 	_lean = lerpf(_lean, clampf((lateral - before) / maxf(delta, 0.001) / 14.0, -0.4, 0.4), 1.0 - exp(-8.0 * delta))
 
@@ -114,12 +124,25 @@ func _process(real_delta: float) -> void:
 	_use_item(delta)
 
 
+## Abstand zu dem Mitspieler, an dem sich dieser Gegner ausrichtet: die einen am Vordersten, die anderen am Nächsten.
+## So fährt auch weiter hinten im Feld niemand allein.
+func _rubber_band() -> float:
+	var gap := race.lead_distance - distance
+	if id % 2 == 0:
+		for way in race.human_ways:
+			if absf(way - distance) < absf(gap):
+				gap = way - distance
+	return gap
+
+
 ## Gute Gegner kennen die Abkürzungen. Über Lücken und durch tiefen Boden fahren sie nur mit Schub.
 func _look_for_cut() -> void:
 	if mode != Ride.CAR or spin_left > 0.0 or finish_place > 0 or gps_left > 0.0 or rocket_left > 0.0:
 		return
 	for way in race.track.cuts:
 		var ahead := way.from - fposmod(distance, race.track.length)
+		if _passed == way and ahead < -20.0:
+			_passed = null # In der nächsten Runde wird neu überlegt.
 		if ahead > 0.5 or ahead < -1.5 or _passed == way:
 			continue
 		_passed = way
@@ -144,6 +167,7 @@ func _ride_cut(delta: float) -> void:
 	if not _follow_cut():
 		fall(velocity() * 0.7)
 		return
+	_maybe_trick()
 	var frame := cut.frame_at(cut_s)
 	frame.origin.y += _cut_height()
 	frame.basis = frame.basis * Basis(Vector3.RIGHT, atan(cut.slope_at(cut_s)))
@@ -151,6 +175,28 @@ func _ride_cut(delta: float) -> void:
 	global_transform = frame
 	_animate(_model, delta)
 	_show_size(_model)
+
+
+## Wem jemand direkt vor der Nase herumfährt, der hupt ab und zu.
+func _maybe_honk() -> void:
+	if race.race_time < _horn_ready or finish_place > 0 or speed < 8.0 or randf() > 0.12:
+		return
+	for other in race.racers:
+		var gap := other.distance - distance
+		if other != self and gap > 2.0 and gap < 7.0 and absf(other.lateral - lateral) < 1.8:
+			_horn_ready = race.race_time + randf_range(12.0, 30.0)
+			Net.honk(id)
+			return
+
+
+## Einmal je Sprung überlegen: Je besser der Gegner, desto öfter gelingt ein Kunststück.
+func _maybe_trick() -> void:
+	if not in_the_air():
+		_jumped = false
+	elif not _jumped:
+		_jumped = true
+		if randf() < skill.dodge * 0.7:
+			do_trick()
 
 
 ## Lange Kurven driften die Gegner auch. Je besser sie sind, desto öfter springt am Ende ein Schub heraus.
@@ -238,6 +284,8 @@ func _use_item(delta: float) -> void:
 			_spent()
 		return
 	if Items.is_throwable(item):
+		if cut:
+			return # Von der Abkürzung aus träfe es nur die eigene Wand.
 		var back := race.place_of(self) == 1
 		var target := race.next_racer(self, back, true)
 		var dir := global_basis.z if back else -global_basis.z

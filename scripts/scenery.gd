@@ -6,6 +6,15 @@ extends Node3D
 const SOLID_IN_AIR: Array[String] = ["felsinsel", "wal", "balloon", "asteroiden", "satelliten", "ufos", "flugautos"]
 
 const CELL := 6.0
+## So oft wird ein Geländefeld abseits der Straße je Richtung geteilt.
+const FINE := 2
+## Strecken mit sehr vielen Arten von Deko: Kacheln dort um diesen Faktor größer, für Bäume und für alles übrige,
+## sonst werden es mehr als 300 Zeichenaufrufe.
+const CROWDED := {
+	adlerhorst = [1.6, 2.0], bibliothek = [1.0, 1.6], bonbontal = [1.1, 1.9], dschungeltempel = [1.6, 2.0], frostgipfel = [1.2, 1.6],
+	herbstwald = [1.0, 1.6], kirschhain = [1.0, 1.6], klippen = [1.0, 1.6], korallenriff = [1.0, 1.9], kristallhoehle = [1.0, 1.6], mondbasis = [1.0, 1.6],
+	pilzwald = [1.1, 1.6], sonnenwiese = [1.2, 1.9], spielzeugkiste = [1.0, 1.6], sternenbahn = [1.0, 1.9], saturnringe = [1.6, 1.6], galaxie = [1.0, 1.6], wasserfall = [1.6, 1.6], winterdorf = [1.0, 1.6],
+}
 const MARGIN := 130.0
 const REACH := 90.0
 ## Trümmer, die im All in beliebiger Lage treiben. Alles andere steht dort aufrecht.
@@ -25,6 +34,9 @@ const SPINNING := {windmill = [Vector3(0, 10.4, 3.0), 0.7], wheel = [Vector3(0, 
 var track: Track
 var spec: Dictionary
 var _rng := RandomNumberGenerator.new()
+## Grate und Rinnen im Gelände abseits der Strecke, Rippen und Absätze an Felshängen
+var _ridges := _noise(FastNoiseLite.FRACTAL_RIDGED, 0.0085, 4, 3)
+var _ribs := _noise(FastNoiseLite.FRACTAL_RIDGED, 0.05, 2, 8)
 var _origin := Vector2.ZERO
 var _size := Vector2i.ZERO
 var _heights := PackedFloat32Array()  ## fertige Geländehöhe
@@ -201,7 +213,7 @@ func _measure() -> void:
 	for k in count:
 		var x := _origin.x + (k % _size.x) * CELL
 		var z := _origin.y + (k / _size.x) * CELL
-		_heights[k] = _shape(x, z, (sums[k] + mean * far_weight) / (weights[k] + far_weight), ground[k])
+		_heights[k] = _shape(x, z, (sums[k] + mean * far_weight) / (weights[k] + far_weight), ground[k], _clear[k])
 		_heights[k] = minf(_heights[k], roof[k])
 	_abyss()
 	if not spec.get("space", false):
@@ -356,10 +368,18 @@ func _to_end(offset: float, list: Array[Vector2]) -> float:
 
 
 ## Geländehöhe aus der Höhe der nächsten Straße und dem Abstand zu ihr.
-func _shape(x: float, z: float, road_height: float, gap: float) -> float:
+func _shape(x: float, z: float, road_height: float, gap: float, clear: float) -> float:
 	var hills: float = spec.get("hills", 0.0)
 	var bumps := hills * (0.5 + 0.35 * sin(x * 0.043 + sin(z * 0.031) * 1.3) + 0.3 * cos(z * 0.051 + x * 0.017) + 0.15 * sin(x * 0.11 + z * 0.09))
-	var natural: float = road_height * 0.85 + bumps + spec.get("rim", 0.0) * smoothstep(50.0, 90.0, gap)
+	var rim: float = spec.get("rim", 0.0) * smoothstep(50.0, 90.0, gap)
+	if _wild():
+		# Abseits der Strecke Bergrücken und Taleinschnitte statt glatter Wellen.
+		var far := smoothstep(track.wall + 24.0, track.wall + 60.0, clear)
+		if far > 0.0:
+			var ridge := clampf(_ridges.get_noise_2d(x, z) * 0.6 + 0.5, 0.0, 1.0)
+			bumps *= 1.0 + far * (ridge * 1.3 - 0.45)
+			rim *= lerpf(1.0, 0.42 + 1.15 * ridge, far)
+	var natural: float = road_height * 0.85 + bumps + rim
 	if spec.has("island"):
 		var shore: float = track.wall + spec.island
 		natural = lerpf(road_height + bumps * 0.6, spec.liquid_level - 6.0, smoothstep(track.wall + 9.0, shore, gap))
@@ -415,62 +435,157 @@ func road_distance(pos: Vector3) -> float:
 	return _at_grid(_clear, pos.x, pos.z)
 
 
+static func _noise(kind: int, frequency: float, octaves: int, seed_: int) -> FastNoiseLite:
+	var n := FastNoiseLite.new()
+	n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	n.fractal_type = kind as FastNoiseLite.FractalType
+	n.frequency = frequency
+	n.fractal_octaves = octaves
+	n.seed = seed_
+	return n
+
+
+## Natur, also keine Dielen, Tischdecke oder Betonplatten.
+func _wild() -> bool:
+	return not spec.get("ground_style", 0) in [6, 7, 9]
+
+
 func _terrain() -> void:
 	var material := ShaderMaterial.new()
 	ground_paint = material
 	material.shader = Toon.styled(preload("res://shaders/ground.gdshader"), spec.get("ground_style", 0))
 	material.set_shader_parameter("accent", spec.get("ground_accent", Color.WHITE))
 	material.set_shader_parameter("rock", spec.get("rock", Color(0.5, 0.47, 0.52)))
-	# In Kacheln, damit nur Sichtbares gezeichnet wird.
+	# In Kacheln, damit nur Sichtbares gezeichnet wird. Gerechnet wird auf allen Kernen.
 	var tile := 28
+	var tiles: Array[Rect2i] = []
 	for tz in range(0, _size.y - 1, tile):
 		for tx in range(0, _size.x - 1, tile):
-			_terrain_tile(tx, tz, mini(tile, _size.x - 1 - tx), mini(tile, _size.y - 1 - tz), material)
+			tiles.append(Rect2i(tx, tz, mini(tile, _size.x - 1 - tx), mini(tile, _size.y - 1 - tz)))
+	var slopes := PackedVector3Array()
+	slopes.resize(_heights.size())
+	for k in _heights.size():
+		var gx := k % _size.x
+		var y := _heights[k]
+		var left := _heights[k - 1] if gx > 0 else y
+		var right := _heights[k + 1] if gx < _size.x - 1 else y
+		var up := _heights[k - _size.x] if k >= _size.x else y
+		var down := _heights[k + _size.x] if k + _size.x < _heights.size() else y
+		slopes[k] = Vector3(left - right, 2.0 * CELL, up - down).normalized()
+	var ready: Array[Array] = []
+	ready.resize(tiles.size())
+	var job := WorkerThreadPool.add_group_task(func(i: int) -> void: ready[i] = _terrain_tile(tiles[i], slopes), tiles.size(), -1, true)
+	WorkerThreadPool.wait_for_group_task_completion(job)
+	for arrays in ready:
+		if arrays.is_empty():
+			continue
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		mesh.surface_set_material(0, material)
+		Toon.instance(mesh, self)
 
 
-func _terrain_tile(tx: int, tz: int, w: int, h: int, material: Material) -> void:
+## Eine Kachel. Abseits der Straße sind die Felder feiner geteilt: Hänge bekommen Rippen und Absätze, Flaches kleine Buckel.
+## Nur das Bild ändert sich, _heights bleibt, damit Deko und Fahrbahn stehen, wo sie sind.
+func _terrain_tile(area: Rect2i, slopes: PackedVector3Array) -> Array:
+	var level: float = spec.get("liquid_level", -1000.0)
+	var highest := level - 100.0
+	for gz in range(area.position.y, area.end.y + 1):
+		for gx in range(area.position.x, area.end.x + 1):
+			highest = maxf(highest, _heights[gz * _size.x + gx])
+	if highest < level - 1.0:
+		return []
+	var wild := _wild()
+	var parts := FINE if wild else 1
+	var step := CELL / parts
+	var wide := area.size.x * parts + 1
+	var high := area.size.y * parts + 1
 	var verts := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
 	var indices := PackedInt32Array()
-	var level: float = spec.get("liquid_level", -1000.0)
-	var highest := level - 100.0
-	for zi in h + 1:
-		for xi in w + 1:
-			var gx := tx + xi
-			var gz := tz + zi
+	verts.resize(wide * high)
+	normals.resize(wide * high)
+	colors.resize(wide * high)
+	# Rand von einem Feld, damit die Neigung auch an der Kachelkante stimmt.
+	var lift := PackedFloat32Array()
+	lift.resize((wide + 2) * (high + 2))
+	var from := track.wall + 12.0
+	if wild:
+		for zi in high + 2:
+			for xi in wide + 2:
+				var x := _origin.x + area.position.x * CELL + (xi - 1) * step
+				var z := _origin.y + area.position.y * CELL + (zi - 1) * step
+				var gap := _at_grid(_clear, x, z)
+				if gap <= from:
+					continue
+				var y := _at_grid(_heights, x, z)
+				var gx := clampi(int((x - _origin.x) / CELL + 0.5), 0, _size.x - 1)
+				var gz := clampi(int((z - _origin.y) / CELL + 0.5), 0, _size.y - 1)
+				var steep := smoothstep(0.03, 0.3, 1.0 - slopes[gz * _size.x + gx].y)
+				var rib := _ribs.get_noise_2d(x, z)
+				# Absätze: der Hang springt in Stufen, deren Kanten verrauscht sind.
+				var t := y * 0.13 + rib * 0.55
+				var ledge := smoothstep(0.35, 0.9, t - floorf(t)) - (t - floorf(t))
+				lift[zi * (wide + 2) + xi] = smoothstep(from, from + 16.0, gap) * (0.18 * rib + steep * (1.5 * rib + 2.6 * ledge))
+	for zi in high:
+		for xi in wide:
+			var i := zi * wide + xi
+			var gx := area.position.x + xi / parts
+			var gz := area.position.y + zi / parts
+			var tx := float(xi % parts) / parts
+			var tz := float(zi % parts) / parts
 			var k := gz * _size.x + gx
+			var normal := slopes[k]
 			var y := _heights[k]
-			highest = maxf(highest, y)
-			var left := _heights[k - 1] if gx > 0 else y
-			var right := _heights[k + 1] if gx < _size.x - 1 else y
-			var up := _heights[k - _size.x] if gz > 0 else y
-			var down := _heights[k + _size.x] if gz < _size.y - 1 else y
-			var normal := Vector3(left - right, 2.0 * CELL, up - down).normalized()
-			var x := _origin.x + gx * CELL
-			var z := _origin.y + gz * CELL
-			verts.append(Vector3(x, y, z))
-			normals.append(normal)
-			var color := _tone(_clear[k], x, z)
-			# Steile Hänge dunkler, das macht die Formen lesbar.
-			colors.append(color.darkened(clampf((0.93 - normal.y) * 0.9, 0.0, 0.2)))
-	if highest < level - 1.0:
-		return
-	for zi in h:
-		for xi in w:
-			var i := zi * (w + 1) + xi
-			for k: int in [i, i + 1, i + w + 1, i + 1, i + w + 2, i + w + 1]:
-				indices.append(k)
+			if tx > 0.0 or tz > 0.0:
+				var kx := k + (1 if tx > 0.0 else 0)
+				var kz := _size.x if tz > 0.0 else 0
+				normal = slopes[k].lerp(slopes[kx], tx).lerp(slopes[k + kz].lerp(slopes[kx + kz], tx), tz)
+				y = lerpf(lerpf(_heights[k], _heights[kx], tx), lerpf(_heights[k + kz], _heights[kx + kz], tx), tz)
+			var x := _origin.x + gx * CELL + tx * CELL
+			var z := _origin.y + gz * CELL + tz * CELL
+			var hollow := 0.0
+			if wild:
+				var n := (zi + 1) * (wide + 2) + xi + 1
+				var dx := lift[n + 1] - lift[n - 1]
+				var dz := lift[n + wide + 2] - lift[n - wide - 2]
+				normal = (normal / normal.y - Vector3(dx, 0, dz) / (2.0 * step)).normalized()
+				hollow = clampf((lift[n + 1] + lift[n - 1] + lift[n + wide + 2] + lift[n - wide - 2]) * 0.25 - lift[n], -0.6, 0.6)
+				y += lift[n]
+			verts[i] = Vector3(x, y, z)
+			normals[i] = normal
+			# Steile Hänge und Mulden dunkler, Kanten heller, das macht die Formen lesbar.
+			var color := _tone(_at_grid(_clear, x, z), x, z).darkened(clampf((0.93 - normal.y) * 0.5, 0.0, 0.2))
+			color = color.darkened(hollow * 0.5) if hollow > 0.0 else color.lightened(-hollow * 0.25)
+			if wild:
+				# Trockene und satte Flecken, dazu im Alphawert Streifen für den Fels: 1 hell, 0 dunkel.
+				var dry := _ribs.get_noise_2d(x * 0.31 + 90.0, z * 0.31)
+				color = color.lerp(Color(color.r * 1.18, color.g * 1.02, color.b * 0.8) if dry > 0.0 else Color(color.r * 0.72, color.g * 0.82, color.b * 0.8), minf(absf(dry) * 1.1, 0.7) * smoothstep(track.wall + 1.0, track.wall + 14.0, _at_grid(_clear, x, z)))
+				color.a = clampf(0.62 + 0.5 * _ribs.get_noise_2d(x * 0.8 + 40.0, z * 0.8 + y * 0.5) - hollow * 0.6, 0.0, 1.0)
+			colors[i] = color
+	for zi in area.size.y:
+		for xi in area.size.x:
+			var gap := _clear[(area.position.y + zi) * _size.x + area.position.x + xi]
+			# Am Straßenrand reicht das grobe Feld, dort ist nichts verschoben.
+			var fine := parts if gap > from - CELL * 1.5 else 1
+			var by := parts / fine
+			for fz in fine:
+				for fx in fine:
+					var i := (zi * parts + fz * by) * wide + xi * parts + fx * by
+					var below := i + wide * by
+					# Die Teilung folgt der kürzeren Diagonale, so laufen Grate nicht im Zickzack.
+					if absf(verts[i].y - verts[below + by].y) < absf(verts[i + by].y - verts[below].y):
+						indices.append_array([i, i + by, below + by, i, below + by, below])
+					else:
+						indices.append_array([i, i + by, below, i + by, below + by, below])
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = verts
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_COLOR] = colors
 	arrays[Mesh.ARRAY_INDEX] = indices
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	mesh.surface_set_material(0, material)
-	Toon.instance(mesh, self)
+	return arrays
 
 
 ## Farbe des Geländes je nach Abstand zur Strecke
@@ -656,6 +771,19 @@ func _backdrop() -> void:
 	var wide := maxf(_size.x, _size.y) * CELL * 0.5 + 60.0
 	var node := Toon.instance(Props.mesh("backdrop_" + spec.backdrop), self, Toon.at(middle.x, lowest + spec.get("backdrop_y", -8.0), middle.y, Vector3.ZERO, Vector3(wide, spec.get("backdrop_height", wide), wide)))
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Gebirge und Hügel zeichnet der Geländeshader, mit Struktur in Bergmaß und Dunst in der Himmelsfarbe.
+	if node.mesh.has_meta("ferne"):
+		var layer: float = node.mesh.get_meta("ferne")
+		var material := ShaderMaterial.new()
+		var shader := Shader.new()
+		shader.code = Toon.styled(preload("res://shaders/ground.gdshader"), 20).code.replace("specular_disabled;", "specular_disabled, fog_disabled;")
+		material.shader = shader
+		material.set_shader_parameter("nebel", spec.get("fog_color", spec.sky[1]))
+		material.set_shader_parameter("nebel_dichte", spec.fog * 0.45)
+		material.set_shader_parameter("ferne", layer)
+		material.set_shader_parameter("ferne_hell", {4.0: 1.55, 5.0: 1.1, 11.0: 2.0}.get(layer, 1.5))
+		material.set_shader_parameter("schichten", node.mesh.get_meta("schichten"))
+		node.material_override = material
 
 
 ## Verteilt ein Modell zufällig neben der Strecke.
@@ -710,7 +838,14 @@ func _scatter(wish: Array) -> void:
 	var low: bool = model.get_aabb().size.y * wish[5] < 3.0
 	# Aufwendige Modelle wechseln früher zur groben Fassung.
 	var near_end := (32.0 if small else 38.0 if fine else 46.0) * clampf(sqrt(12000.0 / model.surface_get_array_index_len(0)), 0.68, 1.0)
-	Toon.scatter(self, model, Props.mesh(kind, 0.4), places, colors, 60.0 if small or fine else 85.0, near_end, 120.0 if small else 180.0 if low else 340.0)
+	# Nah oder fern entscheidet der Abstand zur Kachelmitte: In großen Kacheln stehen grobe Bäume direkt an der Straße.
+	var tile := 40.0 if small or fine else 52.0
+	var far_end := 120.0 if small else 180.0 if low else 340.0
+	if CROWDED.has(spec.id):
+		# Kniehohes sieht man dort ab 130 m ohnehin nicht mehr, das schafft Platz für kleine Baumkacheln.
+		far_end = minf(far_end, 130.0) if low else far_end
+		tile *= CROWDED[spec.id][0 if ModelIndex.WHERE.get(kind, "").begins_with("baum_") else 1]
+	Toon.scatter(self, model, Props.mesh(kind, 0.4), places, colors, tile, near_end, far_end)
 
 
 func _gate() -> void:

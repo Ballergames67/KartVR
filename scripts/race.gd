@@ -3,6 +3,7 @@ extends Node3D
 ## Rennleitung: VR-Start, Countdown, Platzierung, Items, Treffer und Ziel.
 ## Im Mehrspieler entscheidet der Host, siehe net.gd.
 
+const Records := preload("res://scripts/records.gd")
 const BOXES := 5     ## Itemboxen nebeneinander
 const COLORS: Array[Color] = [
 	Color(0.95, 0.15, 0.2), Color(0.2, 0.55, 1.0), Color(0.25, 0.8, 0.35),
@@ -29,9 +30,13 @@ var oils: Array[OilTrail] = []
 ## Wartet, bis alle Mitspieler geladen haben.
 var waiting := false
 var countdown := 3.99
+var _beat := 4
+var _place := 0
 var race_time := 0.0
 ## Fortschritt des vordersten Menschen, danach richten sich die Computergegner.
 var lead_distance := 0.0
+## Wie weit die einzelnen Mitspieler sind, für die Gegner, die sich nicht am Vordersten ausrichten
+var human_ways: Array[float] = []
 var _finished := 0
 var _message_left := 0.0
 var _shot_count := 0
@@ -54,6 +59,11 @@ var order := PackedInt32Array()
 var time_left := LAST_CALL
 var _end_wait := 0.0
 var _last_lap := false
+## Zeiten der eigenen Runden, und ob es neue Bestzeiten waren
+var lap_times: Array[float] = []
+var race_record := false
+var _lap_start := 0.0
+var _lap_record := false
 var _status_wait := 0.0
 
 
@@ -132,7 +142,9 @@ func _line_up() -> void:
 func _bot_character(slot: int) -> int:
 	var taken := Net.players.map(Net.character_of)
 	var free := range(Characters.ALL.size()).filter(func(i: int) -> bool: return i not in taken)
-	return free[(slot * 5 + Net.track_index * 3) % free.size()]
+	# Im Pokal bleiben es über alle Rennen dieselben, sonst passen die Punkte nicht zu den Namen.
+	var start: int = Net.cup_tracks[0] if Net.cup_running() else Net.track_index
+	return free[(slot * 17 + start * 3) % free.size()]
 
 
 ## Im Team fahren alle in ihrer Teamfarbe, leicht abgestuft.
@@ -158,10 +170,17 @@ func _start_xr() -> void:
 		if not xr.session_begun.is_connected(_set_refresh_rate):
 			xr.session_begun.connect(_set_refresh_rate)
 			xr.session_focussed.connect(_set_refresh_rate)
+			xr.session_visible.connect(_on_look_away)
 		_set_refresh_rate()
 	else:
 		print("Keine VR-Brille gefunden: Desktop-Testmodus.")
 		kart.get_node("DesktopCamera").make_current()
+
+
+## Quest-Menü offen oder Brille abgesetzt: Allein hält das Rennen an, sonst führe das Kart ohne Fahrer weiter.
+func _on_look_away() -> void:
+	if started and not over and not Net.in_race and not menu.is_open and kart.finish_place == 0:
+		menu.open()
 
 
 ## Höchste Bildrate der Brille bis zur Wunschrate, dazu der dauerhaft erlaubte hohe Takt.
@@ -231,17 +250,19 @@ func _process(delta: float) -> void:
 	if not started:
 		return
 	lead_distance = -INF
+	human_ways.clear()
 	for racer in racers:
 		if racer.id > 0 and (racer.finish_place == 0 or lead_distance == -INF):
 			lead_distance = maxf(lead_distance, racer.distance)
+			human_ways.append(racer.distance)
 	_message_left -= delta
 	if waiting:
 		say("Warte auf Mitspieler ...", 0.5)
 	elif countdown > 0.0:
-		var before := int(countdown)
 		countdown -= delta
-		if int(countdown) != before or before == 3:
-			say(str(int(countdown)) if countdown >= 1.0 else "LOS!", 1.0)
+		if int(countdown) < _beat:
+			_beat = int(countdown)
+			say((str(int(countdown)) + ("\nJetzt Gas!" if int(countdown) == 1 else "")) if countdown >= 1.0 else "LOS!", 1.0)
 			Sounds.play(self, "beep" if countdown >= 1.0 else "go")
 	else:
 		race_time += delta
@@ -253,9 +274,10 @@ func _process(delta: float) -> void:
 				_finished += 1
 				Net.finish(racer.id, _finished)
 	_check_end(delta)
+	_time_laps()
 	if not _last_lap and laps > 1 and kart.lap() == laps and kart.finish_place == 0:
 		_last_lap = true
-		say("LETZTE RUNDE!", 2.0)
+		say("LETZTE RUNDE!\n%s" % _lap_note(), 2.4)
 		Sounds.play(self, "finish", -10.0)
 		Music.hurry(true)
 	if _message_left <= 0.0:
@@ -266,6 +288,25 @@ func _process(delta: float) -> void:
 		_show_status()
 
 
+## Stoppt die eigenen Runden und merkt sich die Bestzeiten.
+func _time_laps() -> void:
+	if countdown > 0.0 or over or lap_times.size() >= laps or kart.lap() <= lap_times.size() + 1:
+		return
+	var seconds := race_time - _lap_start
+	_lap_start = race_time
+	lap_times.append(seconds)
+	_lap_record = Records.add(track.spec.id, "runde", seconds)
+	if lap_times.size() == laps:
+		race_record = Records.add(track.spec.id, "rennen%d" % laps, race_time)
+	elif lap_times.size() + 1 < laps:
+		say("%s\n%s" % ["REKORD!" if _lap_record else "Runde %d" % kart.lap(), _lap_note()], 2.0)
+
+
+## Zeit der letzten Runde
+func _lap_note() -> String:
+	return "" if lap_times.is_empty() else Records.text(lap_times[-1]) + ("  Bestzeit!" if _lap_record else "")
+
+
 func _show_status() -> void:
 	var extra: Array[String] = []
 	if teams:
@@ -273,7 +314,11 @@ func _show_status() -> void:
 		extra.append("Rot %d : %d Blau" % [points[0], points[1]])
 	if Net.cup_running():
 		extra.append("Rennen %d von %d" % [Net.cup_index + 1, Net.cup_tracks.size()])
-	kart.hud.update(place_of(kart), racers.size(), mini(kart.lap(), laps), laps, race_time, "   ".join(extra))
+	var place := place_of(kart)
+	if place != _place:
+		kart.on_place(place < _place)
+		_place = place
+	kart.hud.update(place, racers.size(), mini(kart.lap(), laps), laps, race_time, "   ".join(extra))
 
 
 ## Punkte beider Teams nach der aktuellen Reihenfolge.
@@ -340,6 +385,11 @@ func remove_racer(id: int) -> void:
 	var racer := find_racer(id)
 	if racer and racer != kart:
 		racers.erase(racer)
+		if racer.finish_place > 0: # Wer nach ihm ankam, rückt auf.
+			_finished = maxi(_finished - 1, 0)
+			for other in racers:
+				if other.finish_place > racer.finish_place:
+					other.finish_place -= 1
 		racer.queue_free()
 
 
@@ -470,7 +520,8 @@ func steal_item(thief: Racer) -> bool:
 
 func pick_victim(thief_id: int) -> Racer:
 	var thief := find_racer(thief_id)
-	return _with_items(thief).pick_random() if thief else null
+	var holders := _with_items(thief) if thief else []
+	return holders.pick_random() if not holders.is_empty() else null
 
 
 func lose_item(racer: Racer) -> void:

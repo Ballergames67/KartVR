@@ -62,6 +62,7 @@ func receive(s: PackedFloat32Array) -> void:
 	item = int(s[18]) if s[18] < Items.NAMES.size() else Items.NONE
 	item_next = int(s[19]) if s[19] < Items.NAMES.size() else Items.NONE
 	drift_angle = clampf(s[20], -1.2, 1.2)
+	trick_left = clampf(s[21], 0.0, TRICK_TIME)
 	if is_player and s.size() > STATE_SIZE:
 		for i in 3:
 			var k := STATE_SIZE + i * 6

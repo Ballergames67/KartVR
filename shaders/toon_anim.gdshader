@@ -53,7 +53,18 @@ void vertex() {
 			p *= 1.0 + sin(t) * amp;
 		} else if (kind == 11) {
 			float way = fract(t * 0.15915);
-			p = p * smoothstep(0.0, 0.15, way) * smoothstep(1.0, 0.7, way) + vec3(sin(way * 9.0 + own) * 0.12, way * amp, 0.0);
+			// Rauch (Oberfläche 5) quillt auf und verweht, Funken bleiben klein.
+			float smoke = step(5.5, UV.x) * step(UV.x, 6.5);
+			mat3 m = turn(1, smoke * (CUSTOM1.z * 1.7 + way * 1.5));
+			p = m * p;
+			NORMAL = m * NORMAL;
+			// Quellende Beulen und weiches Licht von oben, sonst wirkt der Ballen wie ein runder Stein.
+			vec3 lump = normalize(p + vec3(0.0001));
+			float swell = sin(lump.x * 6.0 + t * 1.3) * sin(lump.y * 7.0 - t) * sin(lump.z * 6.0 + t * 0.7) + 0.5 * sin(lump.x * 11.0 - lump.z * 9.0 + t * 1.7);
+			p *= 1.0 + smoke * 0.2 * swell;
+			NORMAL = normalize(mix(NORMAL, vec3(0.0, 1.0, 0.0), smoke * 0.45) + lump * smoke * swell * 0.25);
+			p *= smoothstep(0.0, 0.15, way) * smoothstep(1.0, 0.7 + 0.1 * smoke, way) * mix(1.0, 0.65 + way * 1.5, smoke);
+			p += vec3(sin(way * 9.0 + own) * 0.12 + smoke * way * way * amp * 0.35, way * amp * (1.0 - 0.2 * smoke * way), 0.0);
 		} else if (kind == 12) {
 			p.x += sin(t) * amp;
 		} else if (kind == 13) {

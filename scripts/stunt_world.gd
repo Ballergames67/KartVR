@@ -36,7 +36,7 @@ func build(p_track: Track, p_scenery: Scenery) -> void:
 ## Kastenträger unter der Fahrbahn und Lichterketten an den Kanten.
 func _girder(stunt: Stunt) -> void:
 	var steel := _main.lerp(Color("#59616c"), 0.45)
-	track.extrude([Vector2(1.5, -1.25), Vector2(1.1, -2.7), Vector2(-1.1, -2.7), Vector2(-1.5, -1.25)], Toon.paint(), stunt.from, stunt.to, steel)
+	track.extrude([Vector2(1.5, -1.25), Vector2(1.1, -2.7), Vector2(-1.1, -2.7), Vector2(-1.5, -1.25)], Toon.paint(), stunt.from, stunt.to, steel, 12)
 	var beams: Array[Transform3D] = []
 	var lamps: Array[Transform3D] = []
 	var count := int((stunt.to - stunt.from) / 5.0)
@@ -47,7 +47,7 @@ func _girder(stunt: Stunt) -> void:
 		beams.append((frame * Toon.at(0, -1.55, 0)).scaled_local(Vector3(half, 1, 1)))
 		for side: float in [-1.0, 1.0]:
 			lamps.append(frame * Toon.at(side * half, -0.7, 0))
-	var beam := Toon.combine([[Toon.box(Vector3(2.0, 0.5, 0.5)), Toon.at(0, 0, 0), steel.darkened(0.15)]])
+	var beam := Toon.combine([[Toon.box(Vector3(2.0, 0.5, 0.5)), Toon.at(0, 0, 0), steel.darkened(0.15), 12]])
 	Toon.scatter(self, beam, null, beams, [], 60.0, 75.0, 260.0)
 	var lamp := Toon.combine([[Toon.ball(0.26), Toon.at(0, 0, 0), Toon.lit(_light)]])
 	Toon.scatter(self, lamp, null, lamps, [], 60.0, 75.0, 320.0)
@@ -70,7 +70,7 @@ func _loop(stunt: Stunt) -> void:
 				foot += near.frame.basis.x * ((track.wall_at(near.offset) + 2.4) * side - near.lateral)
 				foot.y = _floor(foot)
 			parts.append(_rod(foot, top, 0.42, steel))
-			parts.append([Toon.box(Vector3(2.2, 1.0, 2.2)), Transform3D(Basis.IDENTITY, foot), Color("#8a8d92")])
+			parts.append([Toon.box(Vector3(2.2, 1.0, 2.2)), Transform3D(Basis.IDENTITY, foot), Color("#8a8d92"), 5])
 			if part[1] > 0.0:
 				var mid: Vector3 = foot.lerp(top, 0.55)
 				var high := stunt.loop_frame(lerpf(stunt.from, stunt.to, 0.36 if part[0] < 0.5 else 0.64)) * Vector3(side * (Track.LOOP_HALF + 0.9), -1.8, 0)
@@ -88,7 +88,7 @@ func _floor(at: Vector3) -> float:
 static func _rod(a: Vector3, b: Vector3, thick: float, color: Color) -> Array:
 	var up := (b - a).normalized()
 	var side := up.cross(Vector3.RIGHT if absf(up.x) < 0.9 else Vector3.FORWARD).normalized()
-	return [Toon.tube(thick, thick, a.distance_to(b)), Transform3D(Basis(side, up, side.cross(up)), (a + b) / 2.0), color]
+	return [Toon.tube(thick, thick, a.distance_to(b)), Transform3D(Basis(side, up, side.cross(up)), (a + b) / 2.0), color, 0]
 
 
 func _heart(stunt: Stunt) -> void:

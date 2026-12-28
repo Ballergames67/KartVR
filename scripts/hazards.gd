@@ -755,7 +755,7 @@ func _process(delta: float) -> void:
 
 func _touch(racer: Racer, t: float) -> void:
 	racer.wind = 0.0
-	if racer.mode != Ride.CAR or racer.fall_left > 0.0 or racer.finish_place > 0 or not race.can_drive(racer):
+	if racer.mode != Ride.CAR or racer.cut or racer.fall_left > 0.0 or racer.finish_place > 0 or not race.can_drive(racer):
 		return
 	for spot in spots:
 		var ahead := wrapf(spot.offset - racer.distance, -track.length / 2.0, track.length / 2.0)

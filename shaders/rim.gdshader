@@ -12,5 +12,5 @@ void vertex() {
 void fragment() {
 	float off = 1.0 - normalize(dir).z * -1.0;
 	ALBEDO = color.rgb;
-	ALPHA = strength * smoothstep(0.1, 0.42, off) * 0.8;
+	ALPHA = strength * smoothstep(0.14, 0.62, off) * 0.62;
 }

@@ -1,0 +1,32 @@
+extends RefCounted
+## Eigene Bestzeiten je Strecke: beste Runde und bestes Rennen je Rundenzahl.
+
+const PATH := "user://rekorde.cfg"
+
+static var _file: ConfigFile
+
+
+static func _open() -> ConfigFile:
+	if _file == null:
+		_file = ConfigFile.new()
+		_file.load(PATH)
+	return _file
+
+
+## 0, wenn es noch keine Zeit gibt.
+static func best(track: String, kind := "runde") -> float:
+	return float(_open().get_value(track, kind, 0.0))
+
+
+## Trägt eine Zeit ein. true, wenn sie eine alte Bestzeit schlägt; die allererste zählt nicht als Rekord.
+static func add(track: String, kind: String, seconds: float) -> bool:
+	var before := best(track, kind)
+	if before > 0.0 and seconds >= before:
+		return false
+	_open().set_value(track, kind, seconds)
+	_open().save(PATH)
+	return before > 0.0
+
+
+static func text(seconds: float) -> String:
+	return "%d:%05.2f" % [int(seconds) / 60, fmod(seconds, 60.0)]

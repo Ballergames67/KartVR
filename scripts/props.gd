@@ -2,6 +2,7 @@ class_name Props
 ## Alle Deko-Modelle, aus runden Grundformen gebaut. Ursprung am Boden, Einheit Meter.
 ## Neues Modell: Funktion schreiben, fertig. scatter/marks in TrackList rufen sie beim Namen auf.
 
+const Former := preload("res://scripts/former.gd")
 const WHITE := Color(1, 1, 1)
 const WOOD := Color(0.55, 0.34, 0.2)
 const DARK_WOOD := Color(0.4, 0.24, 0.15)
@@ -150,7 +151,7 @@ static func only_bones(source: ArrayMesh, bones: Array, offset := Vector3.ZERO, 
 
 ## Setzt die Spielerfarbe in ein Modell ein. Welche Stellen sie annehmen, steht im Modell.
 static func tinted(source: Mesh, color: Color) -> ArrayMesh:
-	var key := "%s %s" % [source.resource_name, color.to_html()]
+	var key := "%s %s" % [source.resource_name if source.resource_name != "" else str(source.get_instance_id()), color.to_html()]
 	if _tinted.has(key):
 		return _tinted[key]
 	var arrays := source.surface_get_arrays(0)
@@ -208,7 +209,7 @@ static func _material(kind: String) -> Material:
 		var m := ShaderMaterial.new()
 		m.shader = preload("res://shaders/building.gdshader")
 		return m
-	if kind == "cloud":
+	if kind in ["cloud", "cloud2"]:
 		var soft: ShaderMaterial = Toon.paint().duplicate()
 		soft.set_shader_parameter("rim_strength", 0.0)
 		return soft
@@ -780,7 +781,10 @@ static func _station() -> Array:
 # --- Allgemeines ---
 
 static func _cloud() -> Array:
-	return [_b(7, 0, 0, 0, WHITE, Vector3(1.1, 0.6, 1)), _b(5, 7, -1, 1, WHITE, Vector3(1.1, 0.6, 1)), _b(5, -7, -1, -1, WHITE, Vector3(1.1, 0.6, 1)), _b(4, 3, 2.6, 0, WHITE, Vector3(1.1, 0.7, 1)), _b(3, -11.5, -1.6, 0, WHITE, Vector3(1.2, 0.5, 1))]
+	return [[Former.cloud([[Vector3(0, 0.6, 0), 5.6], [Vector3(6.2, -0.4, 0.8), 4.2], [Vector3(-6.4, -0.4, -0.8), 4.0], [Vector3(2.8, 2.6, -0.6), 4.0], [Vector3(-2.8, 1.8, 1.6), 3.8], [Vector3(10.0, -1.0, 0), 2.4], [Vector3(-10.4, -1.0, 0.4), 2.2]], Toon.detail), Transform3D(Basis.from_scale(Vector3.ONE * 0.62), Vector3.ZERO), null]]
+
+static func _cloud2() -> Array:
+	return [[Former.cloud([[Vector3(0, 1.2, 0), 5.0], [Vector3(4.2, -0.2, 1.2), 3.8], [Vector3(-4.4, 0.0, -1.0), 3.6], [Vector3(-0.8, 3.8, 0.2), 3.6], [Vector3(6.8, -1.0, 0), 2.2]], Toon.detail), Transform3D(Basis.from_scale(Vector3.ONE * 0.62), Vector3.ZERO), null]]
 
 ## Ein Torpfosten, 9 m hoch. Der Querbalken entsteht in Scenery.
 static func _post_tire() -> Array:

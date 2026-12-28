@@ -1,17 +1,21 @@
 class_name ItemModels
 extends Node3D
-## Aussehen der Items und die Bewegung der geworfenen. Höchstens drei Zeichenaufrufe je Item, die Boxfaust im Flug vier.
+## Aussehen der Items und die Bewegung der geworfenen. Höchstens drei Zeichenaufrufe je Item, die Boxfaust im Flug vier, eine Explosion fünf.
 ## Ablauf: model(type) -> idle() -> throw() -> land() -> burst(). Danach meldet sich finished.
 
 signal finished
 
-## Modelle in der Reihenfolge der Itemnummern. Was nicht in models/items.res steckt, baut ItemShapes.
+## Modelle in der Reihenfolge der Itemnummern, gebaut von tools/item_modelle.gd. Was nicht in models/items.res steckt, baut ItemShapes.
 const KINDS: Array[String] = ["rakete", "homing", "regenbogen", "item_turbo", "dreifach", "item_magnet", "gps", "bowling", "dynamit", "item_blase", "item_faust", "wolke", "oel"]
 ## Kleinteile beim Fliegen und beim Zerplatzen
-const BITS: Dictionary[int, String] = {Items.HOMING: "funke", Items.BOWLING: "platte", Items.DYNAMITE: "funke", Items.GLOVE: "stern"}
+const BITS: Dictionary[int, String] = {Items.HOMING: "strich", Items.BOWLING: "strich", Items.DYNAMITE: "strich", Items.GLOVE: "stern"}
+## Dauer von Feuerball und Druckwelle, Halbmesser des Feuerballs in Metern
+const BLAST_TIME := 1.25
+const WAVE_TIME := 0.5
+const BLAST_SIZE := 3.4
 
 static var _whole: ArrayMesh
-static var _three: ArrayMesh
+static var _paints: Dictionary[String, ShaderMaterial] = {}
 
 var type := 0
 var _state := "idle"
@@ -21,6 +25,9 @@ var _body: MeshInstance3D
 var _extra: MeshInstance3D
 var _spring: MeshInstance3D
 var _bits: Bits
+## Nur bei Explosionen: Druckwelle und Trümmer
+var _wave: MeshInstance3D
+var _chunks: Bits
 var _emit_wait := 0.0
 var _last := Vector3.ZERO
 var _speed := Vector3.ZERO
@@ -42,24 +49,37 @@ static func victim_effect(kind: int) -> ItemVictim:
 ## Ein Modell aus dem Itempaket.
 static func part(kind: String) -> ArrayMesh:
 	var mesh := Props.packed("items", kind)
-	mesh.surface_set_material(0, Props.paint_for(mesh))
+	if kind in ["feuerball", "druckwelle"]:
+		mesh.surface_set_material(0, paint(kind))
+	elif kind in ["bit_rauch", "bit_qualm"]:
+		mesh.surface_set_material(0, paint("rauch"))
+	elif mesh.get_meta("item", false) and mesh.get_meta("anim", false):
+		mesh.surface_set_material(0, paint("item"))
+	else:
+		mesh.surface_set_material(0, Props.paint_for(mesh))
 	return mesh
 
 
+## Gemeinsames Material zu shaders/<name>.gdshader
+static func paint(shader: String) -> ShaderMaterial:
+	if not _paints.has(shader):
+		var m := ShaderMaterial.new()
+		m.shader = load("res://shaders/%s.gdshader" % shader)
+		_paints[shader] = m
+	return _paints[shader]
+
+
 ## Nur das Aussehen, ein Zeichenaufruf: für Halter, Roulette, Warnschild und Bildchen.
-static func mesh(kind: int) -> ArrayMesh:
+## uses = übrige Nutzungen beim Dreifach-Turbo, 0 = voll.
+static func mesh(kind: int, uses := 0) -> ArrayMesh:
 	match kind:
 		Items.GLOVE:
 			if _whole == null:
 				_whole = Toon.combine([[part("item_faust"), Toon.at(0, 0, 0), null], [part("faust_vorn"), Toon.at(0, 0, 0.1), null]])
 			return _whole
 		Items.TRIPLE:
-			if _three == null:
-				var one := part("item_turbo")
-				_three = Toon.combine([[one, Toon.at(0, 0.12, -0.12, Vector3.ZERO, Vector3.ONE * 0.72), null], [one, Toon.at(-0.27, -0.1, 0.12, Vector3(0, 0, 0.3), Vector3.ONE * 0.66), null],
-					[one, Toon.at(0.27, -0.1, 0.12, Vector3(0, 0, -0.3), Vector3.ONE * 0.66), null]])
-			return _three
-	return part(KINDS[kind]) if KINDS[kind].begins_with("item_") else ItemShapes.mesh(KINDS[kind])
+			return part("dreifach%d" % (clampi(uses, 1, Items.TRIPLE_USES) if uses > 0 else Items.TRIPLE_USES))
+	return part(KINDS[kind]) if Props.pack("items").meshes.has(KINDS[kind]) else ItemShapes.mesh(KINDS[kind])
 
 
 func _ready() -> void:
@@ -128,16 +148,42 @@ func burst(where := Vector3.INF) -> void:
 	_need_bits()
 	_bits.gravity = 10.0
 	_bits.floor_y = global_position.y - 0.5
-	_bits.burst(global_position, 20, 5.5, 6.0, 1.3, 1.0, [_bit_color(), _bit_color().lightened(0.3)], 0.25)
 	_body.visible = false
 	if _spring:
 		_spring.visible = false
+	if explodes():
+		_blast()
+		return
+	_bits.burst(global_position, 20, 5.5, 6.0, 1.3, 1.0, [_bit_color(), _bit_color().lightened(0.3), Items.color(type)], 0.25)
 	if _extra == null:
 		_extra = _add(part("bit_ring"), self)
 	_extra.visible = true
 	_extra.position = Vector3.ZERO
 	_extra.rotation = Vector3.ZERO
-	_extra.mesh = part("boom" if explodes() else ("pow" if type == Items.GLOVE else "bit_ring"))
+	_extra.mesh = part("pow" if type == Items.GLOVE else "bit_ring")
+
+
+## Feuerball, der zu Rauch wird, Druckwelle über den Boden, Funkenstriche und Trümmer
+func _blast() -> void:
+	rotation = Vector3.ZERO
+	scale = Vector3.ONE
+	_extra = _add(part("feuerball"), self)
+	_extra.scale = Vector3.ONE * BLAST_SIZE
+	_extra.position.y = -0.3
+	_extra.custom_aabb = AABB(Vector3.ONE * -2.0, Vector3.ONE * 4.0)
+	_wave = _add(part("druckwelle"), self)
+	_wave.scale = Vector3(6.5, 1, 6.5)   # so weit reicht der Schlag
+	_wave.position.y = -0.3
+	for i in 24:
+		var out := Vector3(randf() - 0.5, randf_range(0.05, 0.6), randf() - 0.5).normalized()
+		_bits.emit(global_position + out * 0.6, out * randf_range(9.0, 17.0), randf_range(0.8, 1.5), randf_range(0.45, 0.95), [Color("ffe9a0"), Color("ffb040"), Color("ff7a22")].pick_random())
+	_chunks = Bits.make("bit_brocken", 12, self)
+	_chunks.floor_y = global_position.y - 0.4
+	_chunks.gravity = 13.0
+	_chunks.near = 2.6
+	for i in 12:
+		var turn := TAU * (i + randf()) / 12.0
+		_chunks.emit(global_position, Vector3(cos(turn) * 5.0, randf_range(5.0, 9.5), sin(turn) * 5.0) * randf_range(0.7, 1.2), randf_range(0.8, 1.7), randf_range(0.9, 1.3), [Color("3a3532"), Color("5a4a3c"), Color("8a4a2a")].pick_random(), 11.0)
 
 
 func explodes() -> bool:
@@ -151,6 +197,8 @@ func _bit_color() -> Color:
 func _need_bits() -> void:
 	if _bits == null:
 		_bits = Bits.make("bit_" + BITS.get(type, "funke"), 26, self)
+		_bits.streak = BITS.get(type, "funke") == "strich"
+		_bits.near = 2.6
 
 
 func _process(delta: float) -> void:
@@ -240,23 +288,31 @@ func _ground(delta: float) -> void:
 			_trail(delta, 0.05)
 		Items.DYNAMITE:   # hüpft und bläht sich auf, immer schneller
 			_body.position.y = absf(sin(_since * 9.0)) * 0.3 * exp(-_since * 4.0)
+			var burnt := clampf(_since / ItemShot.FUSE, 0.0, 1.0)
+			_body.set_instance_shader_parameter("stand", burnt)
 			_body.scale *= 1.0 + 0.14 * absf(sin(_since * _since * 10.0 + _since * 6.0)) + _since * 0.1
 			_body.rotation.z = sin(_since * 38.0) * 0.07
 			_emit_wait -= delta
 			if _emit_wait <= 0.0:   # die Lunte sprüht
-				_emit_wait = 0.05
-				_bits.emit(_body.global_transform * Vector3(0.25, 0.5, 0), Vector3(randf() - 0.5, 1.5, randf() - 0.5) * 2.0, 0.5, 0.4, Color("ffd46a"))
+				_emit_wait = 0.035
+				_bits.emit(_body.global_transform * ItemShapes.lunte(1.0 - 0.96 * burnt), Vector3(randf() - 0.5, 1.2, randf() - 0.5) * 3.4, 0.55, 0.35, [Color("ffe08a"), Color("ff9a3a")].pick_random())
 		_:
 			_body.rotation.y = _since * 2.0
 
 
 func _pop() -> void:
-	var t := _since / 0.55
 	if explodes():
-		var grown := spring(_since, 9.0, 6.0)
-		_extra.scale = Vector3.ONE * maxf(grown * 2.3 * (1.0 - smoothstep(0.55, 1.0, t)), 0.001)
-		_extra.rotation.y = _since * 3.0
-	elif type == Items.GLOVE:
+		var burnt := _since / BLAST_TIME
+		_extra.visible = burnt < 1.0
+		_extra.set_instance_shader_parameter("alter", minf(burnt, 1.0))
+		_wave.visible = _since < WAVE_TIME
+		_wave.set_instance_shader_parameter("alter", minf(_since / WAVE_TIME, 1.0))
+		if _since > BLAST_TIME + 0.15:
+			_go("done")
+			finished.emit()
+		return
+	var t := _since / 0.55
+	if type == Items.GLOVE:
 		var camera := get_viewport().get_camera_3d()
 		if camera and camera.global_position.distance_to(global_position) > 0.2:
 			_extra.look_at(camera.global_position)

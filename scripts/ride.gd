@@ -7,7 +7,7 @@ const PLANE := 1
 const SUB := 2
 const JET := 3
 const NAMES: Array[String] = ["AUTO!", "FLUGZEUG!", "U-BOOT!", "JETSKI!"]
-const HINTS: Array[String] = ["", "Lenkrad ziehen: hoch\nLenkrad drücken: runter", "Lenkrad ziehen: hoch\nLenkrad drücken: runter", "Über die Rampen springen!"]
+const HINTS: Array[String] = ["", "Lenkrad ziehen: hoch\nLenkrad drücken: runter", "Lenkrad ziehen: hoch\nLenkrad drücken: runter", "Über die Rampen springen!\nIn der Luft B oder Y: Trick"]
 const COLORS: Array[Color] = [Color("#4fd860"), Color("#ffae1f"), Color("#2fc0ff"), Color("#ff5aa6")]
 ## Platz links und rechts der Mitte, nach oben und nach unten
 const HALF: Array[float] = [0.0, 13.0, 10.0, 11.0]

@@ -15,6 +15,8 @@ VR-Kartrennen im Fantasy-Stil mit echten Oberflächen für die Meta Quest 3, geb
 | Driften | B oder Y halten und einlenken, loslassen für den Schub | Umschalt |
 | Item greifen | Grip am gelben Ring neben dem Lenkrad, es vibriert kurz, wenn die Hand nah genug ist | |
 | Item werfen oder benutzen | mit Schwung in irgendeine Richtung werfen und Grip loslassen, alles ohne Wurf wirkt beim Loslassen | Leertaste vorne, X hinten |
+| Trick im Sprung | B oder Y drücken, solange das Fahrzeug in der Luft ist | Umschalt |
+| Hupe | Daumenstick eindrücken | H |
 | Genau zielen | Hand ruhig halten: ein Bogen zeigt die Landestelle, dann Grip loslassen | |
 | Menü | Menü-Taste (B und Y schließen es nur) | Esc, Pfeiltasten, Enter |
 
@@ -97,7 +99,9 @@ Bis zu 12 Fahrer. Freie Plätze füllt der Host mit Computergegnern. Eine Person
 
 1. Host: Koop → Lobby eröffnen. Die Firewall-Frage von Windows für private Netzwerke erlauben.
 2. Im selben WLAN erscheint die Lobby bei den anderen von selbst. Sonst: Adresse eingeben, die beim Host oben in der Lobby steht.
-3. Der Host startet das Rennen.
+3. Der Host startet das Rennen. Wählt er einen Pokal, sehen alle in der Lobby dessen vier Strecken als Bilder.
+
+Wer lange lädt, kommt nach, die anderen warten nicht endlos auf ihn. Bricht die Verbindung ab, gilt ein Fahrer nach 20 bis 30 Sekunden als weg. Öffnet man im Solo-Rennen das Quest-Menü, macht das Spiel von selbst Pause.
 
 Übers Internet: Beide installieren ein VPN wie Tailscale oder ZeroTier und nutzen die VPN-Adresse des Hosts. Alternativ gibt der Host im Router UDP-Port 24565 frei.
 
@@ -113,6 +117,16 @@ Allein testen: in Godot im Menü Debug die Zahl der gestarteten Instanzen auf zw
 
 Beide Schübe bringen 26 m/s, ein Turbo 31 m/s.
 
+**Raketenstart:** Wer das Gas erst drückt, wenn im Countdown die 1 steht, schießt los. Zu früh gedrückt gibt es keinen Schub.
+
+**Tricks:** In der Luft B oder Y drücken, also beim Jetski über Rampen und auf Abkürzungen mit Sprung. Das Fahrzeug dreht sich einmal, und die Landung gibt 1,7 Sekunden Schub statt 0,8. Computergegner können das auch.
+
+**Rückmeldung:** Randsteine rattern in der Hand, der Fahrtwind wird mit dem Tempo lauter und im Windschatten noch lauter, und beim Überholen gibt es einen kurzen Ton.
+
+## Bestzeiten
+
+Das Spiel merkt sich je Strecke die beste Runde und das beste Rennen je Rundenzahl, nur auf der eigenen Brille (`scripts/records.gd`, Datei `rekorde.cfg`). Eine neue Bestzeit wird im Rennen gemeldet.
+
 ## Items
 
 Jeder hat zwei Plätze. Benutzen lässt sich nur das vordere Item, das zweite rückt nach.
@@ -122,7 +136,7 @@ Jeder hat zwei Plätze. Benutzen lässt sich nur das vordere Item, das zweite r�
 | Rakete | fährt 1,6 bis 4,5 Sekunden von selbst und unverwundbar nach vorn, je weiter hinten gezündet, desto länger und schneller. Wer berührt wird, steht 1 Sekunde |
 | Homing-Rocket | fliegt immer zum Ersten und lähmt ihn und alle im Umkreis von 6,5 Metern 1,5 Sekunden. Wen sie trifft, entscheidet sich erst 16 Meter vor dem Einschlag |
 | Regenbogen | 7 Sekunden unverwundbar und 25 % schneller, Berührung lähmt andere 1 Sekunde |
-| Turbo, Dreifach-Turbo | ein Schub oder drei |
+| Turbo, Dreifach-Turbo | ein Schub oder drei. Der Halter zeigt, wie viele Raketen noch übrig sind |
 | Magnet | klaut einem zufälligen Fahrer sein vorderes Item. Hat niemand eins, bleibt der Magnet |
 | GPS | fährt 5 Sekunden sauber von selbst |
 | Bowlingkugel | rollt geradeaus und prallt an Banden ab, weg nach 9 Abprallern oder dem ersten Treffer |
@@ -161,6 +175,7 @@ Dahinter kann ein Name stehen, zum Beispiel `anhoeren vulkanschlund`. Nach Ände
 - `scripts/toon.gd`, `shaders/`: gemeinsames Material mit den Oberflächen aus `shaders/flaechen.png`, Grundformen, Himmel, Wasser, Lava. `shaders/noise.res` erzeugt `tools/rauschen.gd`
 - `scripts/kart_model.gd`, `kart_rig.gd`, `driver_rig.gd`, `characters.gd`: Fahrzeuge und Figuren
 - `scripts/rear_view.gd`, `mirror.gd`: Rückspiegel. Er zeigt nur die einfachen Fassungen der Modelle
+- `scripts/former.gd`: berechnete Formen wie Felsbögen, Pilze, Kristalle und Wolken
 - `scripts/hud.gd`: Anzeige im Rennen
 - `scripts/sounds.gd`: berechnete Geräusche
 - `scripts/kart.gd`, `rival.gd`, `racer.gd`: Spieler, Gegner, Gemeinsames
@@ -174,7 +189,7 @@ Dahinter kann ein Name stehen, zum Beispiel `anhoeren vulkanschlund`. Nach Ände
 
 ## Leistung auf der Quest 3
 
-Ziel sind gleichmäßige 72 Bilder pro Sekunde. Version 0.7 ist auf der Brille noch nicht gemessen. Bei Version 0.6 hielt die Quest 3 das an 16 gemessenen Stellen auf 8 aufwendigen Strecken, der Grafikchip ist dabei zu 56 bis 95 % ausgelastet (am meisten in der Wasserfallschlucht). Für 90 Bilder reicht es nicht. Hält die Brille 72 nicht, schaltet das Spiel den Rückspiegel aus.
+Ziel sind gleichmäßige 72 Bilder pro Sekunde. Version 0.7 lief auf zwei Quest 3 ohne spürbares Ruckeln, 0.8 ist auf der Brille noch nicht gemessen. Bei Version 0.6 hielt die Quest 3 das an 16 gemessenen Stellen auf 8 aufwendigen Strecken, der Grafikchip ist dabei zu 56 bis 95 % ausgelastet (am meisten in der Wasserfallschlucht). Für 90 Bilder reicht es nicht. Hält die Brille 72 nicht, schaltet das Spiel den Rückspiegel aus.
 Nach jedem Rennen schreibt es Strecke, Schnitt und Tiefstwert der Bildrate auf. Auslesen per Kabel:
 
 ```
@@ -209,6 +224,14 @@ Haben sich nur Skripte, Modelle, Shader oder Klänge geändert, setzt `tools/pac
 ### Prüfen am PC
 
 `tools/test/probe.tscn` lädt Strecken und misst Dreiecke, mit `skript=` fahren Helfer mit: `fahrt.gd` (eigene Runde mit GPS), `gefahren.gd` (Rennen der Computergegner), `abkuerzung.gd` (Zeiten auf den Abkürzungen), `form.gd` (Verlauf). Eigene Szenen: `items.tscn` (alle Items), `drift.tscn`, `mp.tscn` (zweimal starten, mit `-- host` und `-- gast`), `galerie.tscn` (Item-Modelle).
+
+### Modelle neu bauen
+
+Die feinen Modelle rechnen Skripte aus, der genaue Aufruf steht oben in jeder Datei: `item_modelle.gd` (Items und Boxen), `baum_modelle.gd` (Bäume und Pflanzen), `berg_modelle.gd` (Berge und Felsen), `figuren_modelle.gd` (Fahrer, Karts, Motorräder). `verfeinern.gd` und `nachbessern.gd` bearbeiten die Streckendeko. `wenden.gd` dreht Teile um, deren Flächen nach innen zeigen (mit `pruefen` meldet es sie nur).
+
+### Menübilder neu machen
+
+`tools/bilder.tscn` malt Fahrer, Fahrzeuge und Pokale, `tools/streckenfotos.gd` fotografiert die Strecken. Beide legen die Bilder nach `ui/`, danach einmal `godot --headless --path . --import` starten.
 
 ### Von Hand
 

@@ -47,6 +47,7 @@ func _one(id: String) -> void:
 	var cam := Camera3D.new()
 	cam.far = 900.0
 	cam.fov = 85
+	cam.cull_mask &= ~RearView.MIRROR_ONLY # sonst stehen die groben Fassungen für den Spiegel mit im Bild
 	race.add_child(cam)
 	cam.make_current()
 	race.kart.show_hud(false)

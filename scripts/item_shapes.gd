@@ -39,6 +39,11 @@ static func _join(matte: Array, shiny: Array) -> ArrayMesh:
 	return out
 
 
+## Verlauf der Zündschnur im Dynamit, s von 0 (Bündel) bis 1 (Spitze). Dieselbe Rechnung steht in shaders/item.gdshader.
+static func lunte(s: float) -> Vector3:
+	return Vector3(0.155 + s * 0.17 + sin(s * 5.0) * 0.045, 0.275 + s * 0.24 - s * s * 0.03, sin(s * 4.0) * 0.06)
+
+
 # --- Grundformen ---
 
 static func _mesh_from(points: PackedVector3Array, normals: PackedVector3Array, indices: PackedInt32Array) -> ArrayMesh:

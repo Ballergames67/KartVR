@@ -2,6 +2,7 @@ class_name RideModels
 ## Deko der Passagen aus Grundformen: Bögen, Girlanden, Inseln, Bojen. Portale, Ringe, Umbauten und Tiere liegen in
 ## models/passage.res und models/umbau.res. Gibt es ein Modell gleichen Namens in einem Paket, wird das genommen.
 
+const Former := preload("res://scripts/former.gd")
 const DARK := Color("#2b2f45")
 
 static var _cache: Dictionary[String, Mesh] = {}
@@ -77,12 +78,24 @@ static func plane_kit(color: Color, bike: int, detail := 1.0) -> Mesh:
 
 ## Bogen über der Passage: Halbkreis um den Ursprung, dazu Beine nach unten. look siehe RideWorld.ARCHES.
 static func arch(look: Array, radius: float, leg: float, detail: float) -> Mesh:
-	var key := "bogen %s %.1f %.1f %.2f" % [look[0][0] + look[0][1], radius, leg, detail]
+	var key := "bogen %s %.1f %.1f %.2f" % [look[2] + look[0][0] + look[0][1], radius, leg, detail]
 	if _cache.has(key):
+		return _cache[key]
+	if look[2] == "fels":
+		_cache[key] = Former.rock_arch(look[0], radius, leg, detail, look[0][2] == "#ff7a22")
+		return _cache[key]
+	if look[2] == "pilz":
+		_cache[key] = Former.mushroom_arch(look[0], radius, leg, detail)
+		return _cache[key]
+	if look[2] == "kristall":
+		_cache[key] = Former.crystal_arch(look[0], radius, leg, detail, look[1])
+		return _cache[key]
+	if look[2] not in ["block", "ball"]:
+		_cache[key] = Former.fine_arch(look[2], look[0], radius, leg, detail)
 		return _cache[key]
 	Toon.detail = detail
 	var parts := []
-	var gap: float = {block = 2.7, kristall = 3.0, ball = 2.3}.get(look[2], 2.1)
+	var gap: float = {block = 2.7, ball = 2.3}.get(look[2], 2.1)
 	var around := roundi(PI * radius / gap)
 	var spots: Array[Vector3] = [] # x, y, Winkel
 	for i in around + 1:
@@ -100,12 +113,16 @@ static func arch(look: Array, radius: float, leg: float, detail: float) -> Mesh:
 		var turn := Basis(Vector3.BACK, spots[i].z)
 		match look[2]:
 			"block":
-				parts.append([Toon.box(Vector3(2.0 + odd * 0.7, gap * 0.94, 2.4)), Transform3D(turn, place), color])
-			"kristall":
-				parts.append([Toon.tube(0.85, 0.85, gap * 1.12), Transform3D(turn, place), color])
-				parts.append([Toon.tube(0.62, 0.0, 2.4 + odd * 2.6), Transform3D(turn * Basis(Vector3.BACK, -PI / 2.0 + (odd - 0.5) * 0.9), place + turn * Vector3(1.4 + odd, 0, 0)), color.lightened(0.15) if not look[1] else color])
+				# Bausteine mit Noppen auf der Außenseite
+				parts.append([Toon.box(Vector3(2.0 + odd * 0.5, gap * 0.95, 2.4)), Transform3D(turn, place), color])
+				for k in 4 if detail > 0.45 else 0:
+					var stud := Vector3(1.1 + odd * 0.25, (k % 2 - 0.5) * gap * 0.46, (k / 2 - 0.5) * 1.15)
+					parts.append([Toon.tube(0.36, 0.36, 0.34), Transform3D(turn * Basis(Vector3.BACK, PI / 2.0), place + turn * stud), color])
 			"ball":
-				parts.append([Toon.ball(1.5 + odd * 0.5), Transform3D(Basis.IDENTITY, place), color])
+				# Luftballons: ein großer, ein kleiner daneben
+				parts.append([Toon.ball(1.4 + odd * 0.35), Transform3D(turn * Basis.from_scale(Vector3(1.08, 1.0, 1.0)), place), color])
+				var next := Color(look[0][(i * 3 + 1) % look[0].size()] as String)
+				parts.append([Toon.ball(0.7 + odd * 0.3), Transform3D(turn, place + turn * Vector3((odd - 0.5) * 1.8, gap * 0.5, 1.2 if i % 2 else -1.2)), next])
 			_:
 				parts.append([Toon.ball(1.75 + odd * 0.75), Transform3D(Basis.from_euler(Vector3(odd * 6.0, odd * 11.0, i)) * Basis.from_scale(Vector3(1.05, 0.82 + odd * 0.2, 0.92)), place), color])
 	_cache[key] = Toon.combine(parts)

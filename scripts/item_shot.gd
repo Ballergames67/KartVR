@@ -12,7 +12,7 @@ const HOMING_SPEED := 52.0
 const HOMING_HEIGHT := 3.4
 const LOCK_RANGE := 16.0
 const PUNCH_RANGE := 11.0
-const TRAIL := 8
+const TRAIL := 12
 
 var race: Race
 var thrower: Racer
@@ -32,6 +32,8 @@ var target: Racer
 var _model: ItemModels
 var _trail: MultiMeshInstance3D
 var _trail_wait := 0.0
+var _path: PackedVector3Array = []
+var _smoke: Bits
 ## Wen der Boxhandschuh schon getroffen hat
 var _touched: Dictionary[int, float] = {}
 var _bounces := 0
@@ -57,8 +59,9 @@ func launch(p_race: Race, p_thrower: Racer, p_type: int, from: Vector3, p_veloci
 	_model = ItemModels.model(type)
 	add_child(_model)
 	_model.scale = Vector3.ONE * 1.25
-	if velocity.length() > 0.5:
-		_model.look_at(global_position + Vector3(velocity.x, 0, velocity.z))
+	var flat := velocity * Vector3(1, 0, 1)
+	if flat.length() > 0.5: # Senkrecht nach oben geworfen gibt es keine Richtung.
+		_model.look_at(global_position + flat)
 	_model.throw()
 	if type == Items.GLOVE:
 		var dir := velocity * Vector3(1, 0, 1)
@@ -273,6 +276,8 @@ func _punch() -> void:
 
 ## Zerplatzen lassen. Das Modell bleibt kurz zurück, das Geschoss selbst ist sofort weg.
 func pop(where: Vector3) -> void:
+	if is_queued_for_deletion():   # zweimal im selben Bild gemeldet
+		return
 	_model.reparent(race)
 	_model.finished.connect(_model.queue_free)
 	_model.burst(where)
@@ -307,31 +312,70 @@ func _explode() -> void:
 	Net.end_shot(shot_id, global_position, true)
 
 
-## Leuchtspur aus Kugeln, damit man dem Wurf mit den Augen folgen kann.
+## Schweif aus kurzen Rohrstücken, vorn heiß und dick, hinten dünn: So folgt man dem Wurf mit den Augen.
 func _make_trail() -> void:
-	var dot := Toon.ball(0.16)
+	var piece := Toon.tube(1.0, 1.0, 1.0)
+	piece.cap_top = false
+	piece.cap_bottom = false
+	piece.radial_segments = 8
 	var multi := MultiMesh.new()
 	multi.transform_format = MultiMesh.TRANSFORM_3D
-	multi.mesh = dot
+	multi.use_colors = true
+	multi.mesh = piece
 	multi.instance_count = TRAIL
+	var color := Items.color(type)
 	for i in TRAIL:
-		multi.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 0.001), global_position))
+		multi.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), global_position))
+		multi.set_instance_color(i, color.lightened(0.75).lerp(color, minf(i / 4.0, 1.0)).lerp(color.darkened(0.45), maxf(0.0, (i - 4.0) / TRAIL)))
 	_trail = MultiMeshInstance3D.new()
 	_trail.multimesh = multi
 	_trail.top_level = true
-	_trail.material_override = Toon.glow(Items.color(type))
+	_trail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var paint := Toon.glow(Color.WHITE)
+	paint.vertex_color_use_as_albedo = true
+	paint.vertex_color_is_srgb = true
+	_trail.material_override = paint
 	_trail.custom_aabb = AABB(Vector3.ONE * -1000, Vector3.ONE * 2000)
 	add_child(_trail)
 	_trail.global_transform = Transform3D.IDENTITY
+	_path.resize(TRAIL + 1)
+	_path.fill(_tail())
+	if type == Items.HOMING:
+		_smoke = Bits.make("bit_rauch", 22, self)
+		_smoke.gravity = -0.6
+		_smoke.puff = true
+		_smoke.near = 5.0
+		_smoke.cool = Color(0.6, 0.6, 0.64)
+
+
+## Dort beginnt der Schweif: bei der Rakete an der Düse.
+func _tail() -> Vector3:
+	return global_transform * Vector3(0, 0, 0.95) if type == Items.HOMING else global_position
 
 
 func _update_trail(delta: float) -> void:
 	_trail.visible = not (landed and type == Items.DYNAMITE)
-	_trail_wait -= delta
-	if _trail_wait > 0.0:
+	if not _trail.visible:
 		return
-	_trail_wait = 0.03
-	for i in range(TRAIL - 1, 0, -1):
-		var place := _trail.multimesh.get_instance_transform(i - 1)
-		_trail.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * (1.0 - float(i) / TRAIL)), place.origin))
-	_trail.multimesh.set_instance_transform(0, Transform3D(Basis.IDENTITY, global_position))
+	_trail_wait -= delta
+	if _trail_wait <= 0.0:
+		_trail_wait = 0.025
+		for i in range(TRAIL, 0, -1):
+			_path[i] = _path[i - 1]
+		if _smoke:
+			_smoke.emit(_tail(), Vector3(randf() - 0.5, randf(), randf() - 0.5) * 1.6, 1.7, 0.75, Color("ff9a3a"), 2.0)
+	_path[0] = _tail()
+	var camera := get_viewport().get_camera_3d()
+	var eye := camera.global_position if camera else Vector3.INF
+	for i in TRAIL:
+		var way := _path[i] - _path[i + 1]
+		var long := way.length()
+		var thick := (0.085 if type == Items.HOMING else 0.15) * (1.0 - float(i) / TRAIL)
+		# Direkt vor den Augen des Werfers bleibt der Schweif unsichtbar.
+		thick *= smoothstep(2.0, 6.0, _path[i + 1].distance_to(eye))
+		if long < 0.01:
+			_trail.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), _path[i]))
+			continue
+		way /= long
+		var side := way.cross(Vector3.UP if absf(way.y) < 0.9 else Vector3.RIGHT).normalized()
+		_trail.multimesh.set_instance_transform(i, Transform3D(Basis(side * thick, way * long * 1.04, side.cross(way) * thick), (_path[i] + _path[i + 1]) / 2.0))

@@ -40,7 +40,10 @@ const FALL_SAFE := 2.5
 const FALL_RATE := 15.0
 const SPLASH_RATE := 3.0
 const RING_BOOST := 1.15
-const STATE_SIZE := 21
+const STATE_SIZE := 22
+## Kunststück im Sprung: so lange dreht sich das Fahrzeug, so lange schiebt es nach der Landung
+const TRICK_TIME := 0.7
+const TRICK_BOOST := 1.7
 ## Motorräder sind wendig und spritzig, Karts schneller und stabiler.
 const VEHICLES: Array[Dictionary] = [
 	{name = "Kart", info = "Höchstes Tempo, liegt ruhig", top = 22.0, acceleration = 9.0, radius = 5.0, grip = 24.0},
@@ -77,11 +80,16 @@ var item := Items.NONE
 var item_next := Items.NONE
 ## Wie oft sich das erste Item noch benutzen lässt
 var item_uses := 0
+var item_next_uses := 0
 ## Fährt gerade im Windschatten von ... und wie lange schon
 var draft_of: Racer
 var draft := 0.0
 ## Driftwinkel, positiv = nach links gedreht
 var drift_angle := 0.0
+## Rest der Drehung beim Kunststück, und ob es in diesem Sprung schon gemacht wurde
+var trick_left := 0.0
+var _tricked := false
+var _airborne := false
 var finish_place := 0
 var title := ""
 var vehicle := 0
@@ -112,6 +120,8 @@ var _look: KartEffects
 var _power: PowerLook
 var _size := 1.0
 var _shadow: MeshInstance3D
+static var _shadow_mesh: ArrayMesh
+var _horn: Label3D
 
 
 func setup(p_race: Race, start_distance: float, start_lateral: float) -> void:
@@ -119,8 +129,7 @@ func setup(p_race: Race, start_distance: float, start_lateral: float) -> void:
 	distance = start_distance
 	lateral = start_lateral
 	global_transform = race.track.frame_at(distance).translated_local(Vector3(lateral, 0, 0))
-	_shadow = Toon.instance(Toon.tube(1.0, 1.0, 0.01), self, Toon.at(0, 0.075, 0, Vector3.ZERO, Vector3(0.95, 1, 1.3)))
-	_shadow.material_override = Toon.glow(Color(0, 0, 0, 0.35))
+	_shadow = Toon.instance(_shadow_plane(), self, Toon.at(0, 0.075, 0, Vector3.ZERO, _shadow_size()))
 	_look = KartEffects.new()
 	add_child(_look)
 	_look.setup(vehicle, _hit_camera() != null)
@@ -221,6 +230,56 @@ func pace_factor() -> float:
 	return (RAINBOW_PACE if rainbow_left > 0.0 else 1.0) * (SHRINK if shrink_left > 0.0 else 1.0) * (OIL_PACE if oil_left > 0.0 else 1.0)
 
 
+# --- Hupe ---
+
+## Jede Figur hupt in ihrer eigenen Tonlage, Motorräder höher. Andere hört man nur in der Nähe.
+func honk() -> void:
+	var far := 0.0 if self == race.kart else global_position.distance_to(race.kart.global_position)
+	if far > 60.0:
+		return
+	Sounds.play(self, "horn", -11.0 - far * 0.4, (1.25 if vehicle == 1 else 0.86) * (1.0 + (character % 7) * 0.05))
+	if self == race.kart:
+		return
+	if _horn == null:
+		_horn = Label3D.new()
+		_horn.text = "MÖP!"
+		_horn.font = UiKit.title_font()
+		_horn.font_size = 96
+		_horn.pixel_size = 0.0045
+		_horn.outline_size = 24
+		_horn.outline_modulate = UiKit.INK
+		_horn.modulate = UiKit.YELLOW
+		_horn.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		add_child(_horn)
+	_horn.position = Vector3(0.7, 2.1, 0)
+	_horn.scale = Vector3.ONE * 0.2
+	_horn.visible = true
+	var tween := _horn.create_tween()
+	tween.tween_property(_horn, "scale", Vector3.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.parallel().tween_property(_horn, "position:y", 2.6, 0.5).set_ease(Tween.EASE_OUT)
+	tween.tween_callback(_horn.hide).set_delay(0.2)
+
+
+# --- Kunststücke ---
+
+## Springt gerade von einer Rampe, mit dem Jetski oder auf einer Abkürzung?
+func in_the_air() -> bool:
+	return _airborne or _cut_air
+
+
+## Einmal je Sprung. Belohnt wird erst die Landung.
+func do_trick() -> void:
+	if _tricked or not in_the_air() or spin_left > 0.0:
+		return
+	_tricked = true
+	trick_left = TRICK_TIME
+
+
+## Wie viel der Drehung geschafft ist, als Winkel
+func _trick_turn() -> float:
+	return TAU * smoothstep(0.0, 1.0, 1.0 - trick_left / TRICK_TIME) if trick_left > 0.0 else 0.0
+
+
 # --- Items ---
 
 ## false, wenn beide Plätze belegt sind.
@@ -232,6 +291,7 @@ func give(type: int, uses := 0) -> bool:
 		item_uses = uses if uses > 0 else Items.uses_of(type)
 	else:
 		item_next = type
+		item_next_uses = uses if uses > 0 else Items.uses_of(type)
 	return true
 
 
@@ -245,7 +305,8 @@ func spend() -> void:
 func drop_item() -> void:
 	item = item_next
 	item_next = Items.NONE
-	item_uses = Items.uses_of(item)
+	item_uses = item_next_uses if item != Items.NONE else 0
+	item_next_uses = 0
 
 
 func velocity() -> Vector3:
@@ -274,8 +335,16 @@ func _follow_cut() -> bool:
 			return false
 		_cut_air = true
 	else:
+		if _cut_air:
+			kick(TRICK_BOOST if _tricked else 0.4)
+			_on_cut_landing()
 		_cut_air = false
+		_tricked = false
 	return true
+
+
+func _on_cut_landing() -> void:
+	pass
 
 
 ## Tempo für den Sprung. GPS und Rakete, noch auf dem Weg gezündet, bringen einen sicher hinüber.
@@ -336,7 +405,7 @@ func make_state() -> PackedFloat32Array:
 	var turn := global_basis.orthonormalized().get_euler()
 	var pos := global_position
 	var state := PackedFloat32Array([pos.x, pos.y, pos.z, _tilt(), turn.y, speed, distance, lateral, spin_left, boost_left, shield_left, hit_type,
-		kick_left, rocket_left, rainbow_left, gps_left, shrink_left, oil_left, item, item_next, drift_angle])
+		kick_left, rocket_left, rainbow_left, gps_left, shrink_left, oil_left, item, item_next, drift_angle, trick_left])
 	for limb: Transform3D in limbs():
 		var angles := limb.basis.orthonormalized().get_euler()
 		state.append_array([limb.origin.x, limb.origin.y, limb.origin.z, angles.x, angles.y, angles.z])
@@ -415,6 +484,9 @@ func _on_ring(ride: Ride, index: int) -> void:
 ## Wechselt am Portal die Gestalt und führt die Höhe. lift: -1 (runter) bis 1 (hoch), zählt nur im Flugzeug und U-Boot.
 func _steer_height(delta: float, lift: float) -> void:
 	var ride := race.track.ride_at(distance)
+	if ride == null or ride.steers_height():
+		_airborne = false
+		_tricked = _tricked and cut != null
 	var now := ride.mode if ride else Ride.CAR
 	if now != mode:
 		mode = now
@@ -441,10 +513,12 @@ func _jump(delta: float, ride: Ride) -> void:
 	var ground := ride.ramp_height(fposmod(distance, race.track.length), lateral)
 	rise -= FALL_RATE * delta
 	height += rise * delta
+	_airborne = height > ground + 0.25
 	if height > ground:
 		return
 	if rise < -SPLASH_RATE and ground <= 0.0:
-		boost(0.8)
+		boost(TRICK_BOOST if _tricked else 0.8)
+		_tricked = false
 		morph.splash(1.0)
 		_on_splash()
 	# Wer seitlich auffährt, wird zügig angehoben statt hochgerissen.
@@ -462,6 +536,39 @@ func _on_splash() -> void:
 
 
 ## Schatten nur, wo es dicht darunter einen Boden gibt.
+## Weicher Schatten: unter dem Boden dunkel, zu den Rädern hin auslaufend
+static func _shadow_plane() -> ArrayMesh:
+	if _shadow_mesh == null:
+		var tool := SurfaceTool.new()
+		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var rings: Array[Vector2] = [Vector2(0.0, 0.97), Vector2(0.6, 0.95), Vector2(0.8, 0.74), Vector2(1.0, 0.0)] # Abstand, Deckkraft (linear gemischt, deshalb so hoch)
+		for ring in rings:
+			for k in 20:
+				var turn := k * TAU / 20.0
+				# abgerundetes Rechteck statt Kreis, passend zum Fahrzeug
+				var way := Vector2(cos(turn), sin(turn))
+				way /= pow(pow(absf(way.x), 3.0) + pow(absf(way.y), 3.0), 1.0 / 3.0)
+				tool.set_color(Color(0, 0, 0, ring.y))
+				tool.add_vertex(Vector3(way.x, 0, way.y) * ring.x)
+		for i in rings.size() - 1:
+			for k in 20:
+				var next := (k + 1) % 20
+				for n: int in [i * 20 + k, i * 20 + next, i * 20 + 20 + next, i * 20 + k, i * 20 + 20 + next, i * 20 + 20 + k]:
+					tool.add_index(n)
+		var paint := StandardMaterial3D.new()
+		paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		paint.vertex_color_use_as_albedo = true
+		paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+		tool.set_material(paint)
+		_shadow_mesh = tool.commit()
+	return _shadow_mesh
+
+
+func _shadow_size() -> Vector3:
+	return Vector3(0.8 if vehicle == 1 else 1.35, 1, 1.6)
+
+
 func _show_shadow() -> void:
 	_shadow.visible = mode == Ride.CAR or (mode == Ride.JET and height < 0.3)
 
@@ -480,6 +587,7 @@ func _count_down_effects(delta: float) -> void:
 	gps_left = maxf(0.0, gps_left - delta)
 	shrink_left = maxf(0.0, shrink_left - delta)
 	oil_left = maxf(0.0, oil_left - delta)
+	trick_left = maxf(0.0, trick_left - delta)
 	_size = lerpf(_size, SHRINK if shrink_left > 0.0 else 1.0, 1.0 - exp(-9.0 * delta))
 	_look.show_boost(boost_left > 0.0 or kick_left > 0.0)
 	_look.show_shield(shield_left > 0.0)
@@ -489,7 +597,7 @@ func _count_down_effects(delta: float) -> void:
 func _show_size(model: Node3D) -> void:
 	model.scale *= _size
 	_look.scale = Vector3.ONE * _size
-	_shadow.scale = Vector3(0.95, 1, 1.3) * _size
+	_shadow.scale = _shadow_size() * _size
 
 
 ## Fremde Fahrzeuge: in Kurven neigen, bei Treffern je nach Item kreiseln, rutschen, fliegen oder kippen.
@@ -518,7 +626,9 @@ func _animate(model: Node3D, delta: float, extra_yaw := 0.0) -> void:
 			model.rotation = Vector3(0, extra_yaw, -signf(_shove) * sin(t * PI) * 0.5)
 			model.position.y = sin(t * PI) * 0.35
 			return
-	model.rotation = Vector3(_nose, TAU * 2.0 * t * t + extra_yaw, _roll + sin(t * 26.0) * 0.16 * t + sway * 0.05)
-	model.position.y = absf(sin(t * PI * 2.5)) * 0.55 * t + (sway * 0.1 if mode != Ride.JET else maxf(sway, 0.0) * 0.08)
+	# Kunststück: eine ganze Drehung, die einen um die Längsachse, die anderen wie ein Kreisel
+	var flip := _trick_turn()
+	model.rotation = Vector3(_nose, TAU * 2.0 * t * t + extra_yaw + (flip if id % 2 == 0 else 0.0), _roll + sin(t * 26.0) * 0.16 * t + sway * 0.05 + (flip if id % 2 != 0 else 0.0))
+	model.position.y = absf(sin(t * PI * 2.5)) * 0.55 * t + (sway * 0.1 if mode != Ride.JET else maxf(sway, 0.0) * 0.08) + sin(flip * 0.5) * 0.7
 	var squash := sin(t * PI * 5.0) * 0.14 * t
 	model.scale = Vector3(1.0 - squash * 0.5, 1.0 + squash, 1.0 - squash * 0.5)

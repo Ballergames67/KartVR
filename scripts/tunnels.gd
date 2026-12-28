@@ -24,7 +24,7 @@ const THEMES: Dictionary[String, Dictionary] = {
 	kristall = {shape = "bogen", walls = [Color("#4a3a78"), Color("#7a5cc0")], skin = 15, rough = 1.4, gap = 9.0, cover = "berg", glow = Color("#c48cff"), veins = 0.05, gloss = 0.5},
 	container = {shape = "kasten", walls = [Color("#a8442c"), Color("#2c6c94")], skin = 12, rough = 0.0, gap = 12.0, cover = "huelle", stripes = 12.0, waves = 0.16, out = 12},
 	zucker = {shape = "bogen", walls = [Color("#f7a8c8"), Color("#fff2f6")], skin = 0, rough = 0.0, gap = 9.0, cover = "huelle", stripes = 2.5, gloss = 0.8, out = 0},
-	klotz = {shape = "stufen", walls = [Color("#d8b074"), Color("#c89858")], skin = 2, rough = 0.0, gap = 10.0, cover = "huelle", stripes = 5.0, out = 2, paints = [Color("#d8392e"), Color("#2f77c8"), Color("#f0be2c"), Color("#3f9c4a")]},
+	klotz = {shape = "stufen", walls = [Color("#d8b074"), Color("#c89858")], skin = 0, rough = 0.0, gap = 10.0, cover = "huelle", stripes = 5.0, out = 0, gloss = 0.6, paints = [Color("#d8392e"), Color("#2f77c8"), Color("#f0be2c"), Color("#3f9c4a")]},
 	brot = {shape = "rund", walls = [Color("#f0d9a4"), Color("#e2bf7e")], skin = 4, rough = 0.5, gap = 12.0, cover = "huelle", bark = Color("#b9702c"), out = 4},
 	buch = {shape = "kasten", walls = [Color("#6a3d24"), Color("#7d4b2c")], skin = 2, rough = 0.0, gap = 7.0, cover = "huelle", bark = Color("#5a3420"), out = 2},
 	glas = {shape = "bogen", walls = [Color("#8fd8ff"), Color("#c8f0ff")], skin = 0, rough = 0.0, gap = 7.0, cover = "glas"},
@@ -129,7 +129,7 @@ func _bump(p: Vector3) -> float:
 
 
 ## Netz aus Ringen an der Strecke entlang. shape(ring, t) liefert Ort in Metern (x, y), tint die Farbe.
-func _rings(zone: Vector2, step: float, sides: int, place: Callable, tint: Callable, skin: int, material: Material, inwards: bool) -> void:
+func _rings(zone: Vector2, step: float, sides: int, place: Callable, tint: Callable, skin: int, material: Material, inwards: bool, sharp := false) -> void:
 	var count := maxi(2, roundi((zone.y - zone.x) / step))
 	var at: Array[PackedVector3Array] = []
 	for i in count + 1:
@@ -149,7 +149,24 @@ func _rings(zone: Vector2, step: float, sides: int, place: Callable, tint: Calla
 		var colors := PackedColorArray()
 		var uvs := PackedVector2Array()
 		var indices := PackedInt32Array()
-		for i in range(from, to + 1):
+		# Streifen und Kanten sollen scharf bleiben: jedes Feld bekommt eigene Ecken.
+		for i in range(from, to if sharp else from):
+			for k in sides:
+				var corners := [at[i][k], at[i + 1][k], at[i][k + 1], at[i + 1][k + 1]]
+				var face: Vector3 = (corners[1] - corners[0]).cross(corners[2] - corners[0])
+				if face.length_squared() < 0.000001:
+					face = (corners[3] - corners[1]).cross(corners[3] - corners[2])
+				face = face.normalized() * (-1.0 if inwards else 1.0)
+				var c: Color = tint.call(lerpf(zone.x, zone.y, (i + 0.5) / count), (k + 0.5) / sides, corners[0])
+				var first := verts.size()
+				for corner: Vector3 in corners:
+					verts.append(corner)
+					normals.append(face)
+					colors.append(c)
+					uvs.append(Vector2(skin + 1.0, 0.0))
+				for v: int in [0, 1, 2, 2, 1, 3] if inwards else [0, 2, 1, 2, 3, 1]:
+					indices.append(first + v)
+		for i in range(from, from if sharp else to + 1):
 			for k in sides + 1:
 				var n := (at[mini(i + 1, count)][k] - at[maxi(i - 1, 0)][k]).cross(at[i][mini(k + 1, sides)] - at[i][maxi(k - 1, 0)]).normalized()
 				verts.append(at[i][k])
@@ -158,7 +175,7 @@ func _rings(zone: Vector2, step: float, sides: int, place: Callable, tint: Calla
 				colors.append(c)
 				uvs.append(Vector2(skin + 1.0, 0.0))
 		var row := sides + 1
-		for i in to - from:
+		for i in 0 if sharp else to - from:
 			for k in sides:
 				var a := i * row + k
 				var face := (verts[a + 1] - verts[a]).cross(verts[a + row] - verts[a])
@@ -189,12 +206,15 @@ func _walls(zone: Vector2, theme: Dictionary, big: float) -> void:
 	var rough: float = theme.rough
 	var glass: bool = theme.cover == "glas"
 	var gloss: float = 1.0 - theme.get("gloss", 0.0) * 0.5
+	var gap := (zone.y - zone.x) / maxi(2, roundi((zone.y - zone.x) / theme.gap))
 	var place := func(along: float, t: float, frame: Transform3D) -> Vector2:
 		var p := outline(shape, t) * big
 		var push := 0.0
 		if rough > 0.0:
 			# Nur nach außen, und an den Portalen glatt.
 			push = rough * absf(_bump(frame * Vector3(p.x, p.y, 0))) * 1.6 * smoothstep(0.0, 4.0, minf(along - zone.x, zone.y - along))
+			if theme.skin == 15: # An den Rippen liegt die Wand an, sonst schweben Kristalle und Eiszapfen in der Luft.
+				push *= lerpf(0.0, 1.0, smoothstep(0.8, 3.4, absf(fposmod(along - zone.x + gap / 2.0, gap) - gap / 2.0)))
 		if theme.has("waves"):
 			push = theme.waves * (0.5 + 0.5 * signf(sin(along * 7.0)))
 		return p + outward(shape, t) * push
@@ -215,7 +235,7 @@ func _walls(zone: Vector2, theme: Dictionary, big: float) -> void:
 		pane.metallic_specular = 0.9
 		pane.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
 		material = pane
-	_rings(zone, 0.6 if theme.has("stripes") else 1.1 if rough > 0.0 or theme.has("glow") else 1.6, 36 if rough > 0.0 else 24, place, tint, theme.skin, material, true)
+	_rings(zone, 0.6 if theme.has("stripes") else 1.1 if rough > 0.0 or theme.has("glow") else 1.6, 36 if rough > 0.0 else 24, place, tint, theme.skin, material, true, theme.has("stripes") and rough == 0.0)
 
 
 ## Außenhaut eines frei stehenden Bauwerks.
@@ -230,7 +250,7 @@ func _shell(zone: Vector2, theme: Dictionary, big: float) -> void:
 		if theme.has("bark"):
 			return (theme.bark as Color).lightened(clampf(0.1 + _noise.get_noise_3dv(p * 1.3) * 0.35, 0.0, 0.4))
 		return _color(theme, along, t, p)
-	_rings(zone, 1.8, 26, place, tint, theme.out, Toon.paint(), false)
+	_rings(zone, 1.8, 26, place, tint, theme.out, Toon.paint(), false, theme.has("stripes") and theme.rough == 0.0)
 	# Stirnseiten zwischen Innen- und Außenhaut
 	for end: float in [zone.x, zone.y]:
 		var way := -1.0 if end == zone.x else 1.0

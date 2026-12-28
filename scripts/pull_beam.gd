@@ -17,8 +17,8 @@ func start(thief: Racer, victim: Racer, type: int) -> void:
 	_thief = thief
 	_victim = victim
 	_magnet = Toon.instance(Items.mesh(Items.MAGNET), self)
-	_beam = Toon.instance(Toon.tube(0.05, 0.05, 1.0), self)
-	_beam.material_override = Toon.glow(Color(0.5, 0.9, 1.0, 0.55))
+	_beam = Toon.instance(ItemModels.part("strahl"), self)
+	_beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_loot = Toon.instance(Items.mesh(type), self)
 	_process(0.0)
 
@@ -36,6 +36,6 @@ func _process(delta: float) -> void:
 	var turn := Basis.looking_at(way)
 	var size := minf(1.0, minf(_age, TIME - _age) * 8.0)
 	_magnet.global_transform = Transform3D(turn * Basis(Vector3.RIGHT, -PI / 2) * Basis.from_scale(Vector3.ONE * (0.7 + 0.05 * sin(_age * 20.0)) * maxf(size, 0.01)), from)
-	_beam.global_transform = Transform3D(turn * Basis(Vector3.RIGHT, PI / 2) * Basis.from_scale(Vector3((1.0 + 0.5 * sin(_age * 30.0)) * maxf(size, 0.01), way.length(), 1.0)), from + way / 2)
+	_beam.global_transform = Transform3D(turn * Basis(Vector3.RIGHT, PI / 2) * Basis.from_scale(Vector3(maxf(size, 0.01), way.length(), maxf(size, 0.01))), from + way / 2)
 	var t := smoothstep(0.1, 0.95, _age / TIME)
 	_loot.global_transform = Transform3D(Basis(Vector3.UP, _age * 9.0).scaled(Vector3.ONE * lerpf(0.9, 0.3, t)), to.lerp(from, t) + Vector3.UP * sin(t * PI) * 1.2)

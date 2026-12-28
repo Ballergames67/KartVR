@@ -5,12 +5,13 @@ const RATE := 22050
 static var _cache: Dictionary[String, AudioStreamWAV] = {}
 
 
-static func play(parent: Node, kind: String, volume := -8.0) -> void:
+static func play(parent: Node, kind: String, volume := -8.0, pitch := 1.0) -> void:
 	if not GameSettings.sound:
 		return
 	var player := AudioStreamPlayer.new()
 	player.stream = stream(kind)
 	player.volume_db = volume
+	player.pitch_scale = pitch
 	player.finished.connect(player.queue_free)
 	parent.add_child(player)
 	player.play()
@@ -51,6 +52,8 @@ static func stream(kind: String) -> AudioStreamWAV:
 			"warn": _cache[kind] = _make(0.11, 1180, 1180, 0.0)
 			"skid": _cache[kind] = _skid()
 			"engine": _cache[kind] = _engine()
+			"horn": _cache[kind] = _horn()
+			"air": _cache[kind] = _air()
 	return _cache[kind]
 
 
@@ -99,6 +102,52 @@ static func _skid() -> AudioStreamWAV:
 	var wav := _wav(data)
 	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	wav.loop_end = count
+	return wav
+
+
+## Hupe: zwei Töne eine Terz auseinander, nasal wie eine Balgtröte, kurz abgesetzt „Möp-möp“.
+static func _horn() -> AudioStreamWAV:
+	var count := int(0.42 * RATE)
+	var data := PackedByteArray()
+	data.resize(count * 2)
+	for i in count:
+		var t := float(i) / RATE
+		var local := fmod(t, 0.2) if t < 0.2 else t - 0.2
+		var long := 0.14 if t < 0.2 else 0.22
+		var loud := clampf(local / 0.012, 0.0, 1.0) * clampf((long - local) / 0.03, 0.0, 1.0)
+		var bend := 1.0 - 0.06 * exp(-local * 40.0)
+		var value := 0.0
+		for tone: float in [349.0, 440.0]:
+			for k in 6: # ungerade Obertöne klingen blechern
+				value += sin(TAU * tone * bend * (2 * k + 1) * t) / (2 * k + 1) * (0.9 if k < 3 else 0.5)
+		data.encode_s16(i * 2, int(clampf(value * 0.42 * loud, -1.0, 1.0) * 22000.0))
+	return _wav(data)
+
+
+## Fahrtwind: tiefes Rauschen, das leise an- und abschwillt, nahtlos als Schleife.
+static func _air() -> AudioStreamWAV:
+	var count := RATE * 2
+	var soft := PackedFloat32Array()
+	soft.resize(count)
+	var low := 0.0
+	var mid := 0.0
+	for i in count:
+		var raw := randf_range(-1.0, 1.0)
+		low = lerpf(low, raw, 0.03)
+		mid = lerpf(mid, raw, 0.16)
+		var t := float(i) / count
+		soft[i] = low * 2.6 * (0.8 + 0.2 * sin(TAU * 2.0 * t)) + mid * 0.5 * (0.7 + 0.3 * sin(TAU * 3.0 * t + 1.0))
+	var data := PackedByteArray()
+	var blend := RATE / 5
+	data.resize((count - blend) * 2)
+	for i in count - blend:
+		var value := soft[i]
+		if i < blend: # das Ende in den Anfang blenden, damit die Schleife nicht knackt
+			value = lerpf(soft[count - blend + i], soft[i], float(i) / blend)
+		data.encode_s16(i * 2, int(clampf(value, -1.0, 1.0) * 22000.0))
+	var wav := _wav(data)
+	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	wav.loop_end = count - blend
 	return wav
 
 

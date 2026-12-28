@@ -17,6 +17,8 @@ var _last := -INF
 var _spots: PackedVector3Array = []
 var _places: Array[Transform3D] = []
 var _multi: MultiMesh
+## Spritzer, solange es herausläuft
+var _drops: Bits
 
 
 func start(p_race: Race, p_thrower: Racer) -> void:
@@ -32,23 +34,35 @@ func start(p_race: Race, p_thrower: Racer) -> void:
 	node.custom_aabb = AABB(Vector3.ONE * -2000, Vector3.ONE * 4000)
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(node)
+	_drops = Bits.make("bit_tropfen", 20, self)
 
 
-## Unregelmäßiger flacher Fleck, zwei Meter groß
+## Unregelmäßiger flacher Fleck, zwei Meter groß, dazu ein paar Spritzer. UV.x läuft zum Rand, UV2 zeigt nach außen.
 static func _puddle() -> ArrayMesh:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in 24:
-		for k: int in [-1, i, i + 1]:
-			var turn := TAU * (k % 24) / 24.0
-			var out := 1.0 + 0.09 * sin(turn * 3.0) + 0.06 * sin(turn * 5.0 + 1.0)
-			var at := Vector3.ZERO if k < 0 else Vector3(cos(turn), 0, sin(turn)) * out
+	var blot := func(middle: Vector3, size: float, edges: int, wild: float) -> void:
+		var corner := func(i: int, part: float) -> void:
+			var turn := TAU * (i % edges) / edges
+			var out := Vector3(cos(turn), 0, sin(turn))
 			tool.set_normal(Vector3.UP)
-			tool.set_uv(Vector2(0.0 if k < 0 else 1.0, 0.0))
-			tool.add_vertex(at)
-	var paint := ShaderMaterial.new()
-	paint.shader = preload("res://shaders/oil.gdshader")
-	tool.set_material(paint)
+			tool.set_uv(Vector2(part, 0.0))
+			tool.set_uv2(Vector2(out.x, out.z))
+			tool.add_vertex(middle + out * part * size * (1.0 + wild * (0.09 * sin(turn * 3.0) + 0.06 * sin(turn * 5.0 + 1.0) + 0.05 * sin(turn * 8.0 + 2.0))))
+		for i in edges:
+			for ring: Array in [[0.0, 0.6], [0.6, 1.0]]:
+				corner.call(i, ring[0])
+				corner.call(i, ring[1])
+				corner.call(i + 1, ring[1])
+				if ring[0] > 0.0:
+					corner.call(i, ring[0])
+					corner.call(i + 1, ring[1])
+					corner.call(i + 1, ring[0])
+	blot.call(Vector3.ZERO, 1.0, 40, 1.0)
+	for i in 5:
+		blot.call(Vector3(cos(i * 2.2), 0, sin(i * 2.2)) * (1.12 + 0.05 * (i % 3)), 0.07 + 0.025 * (i % 3), 10, 0.0)
+	tool.index()
+	tool.set_material(ItemModels.paint("oil"))
 	return tool.commit()
 
 
@@ -73,9 +87,16 @@ func _drop() -> void:
 	var at := thrower.distance - 1.4
 	_last = thrower.distance
 	var place := track.frame_at(at).translated_local(Vector3(thrower.lateral, thrower.height + 0.05 + 0.002 * (_spots.size() % 5), 0))
-	place.basis = place.basis * Basis(Vector3.RIGHT, atan(track.slope_at(at))) * Basis(Vector3.UP, _spots.size() * 1.9)
+	place.basis = place.basis * Basis(Vector3.RIGHT, atan(track.slope_at(at)))
+	if absf(thrower.lateral) > track.wall_at(at) + 2.0: # auf einer Abkürzung: dort, wo das Fahrzeug wirklich ist
+		place = thrower.global_transform.orthonormalized().translated_local(Vector3(0, 0.05 + 0.002 * (_spots.size() % 5), 1.4))
+	place.basis = place.basis * Basis(Vector3.UP, _spots.size() * 1.9)
 	_spots.append(Vector3(at, thrower.lateral, thrower.height))
 	_places.append(place)
+	_drops.floor_y = place.origin.y
+	for i in 5:
+		var turn := randf() * TAU
+		_drops.emit(place.origin + Vector3.UP * 0.35, thrower.velocity() * 0.35 + Vector3(cos(turn) * 2.2, 2.0 + randf() * 1.5, sin(turn) * 2.2), 0.5 + 0.4 * randf(), 0.5, Color(0.05, 0.045, 0.07), 3.0)
 	_multi.visible_instance_count = _places.size()
 
 

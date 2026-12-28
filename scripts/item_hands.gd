@@ -32,6 +32,10 @@ var holding_hand: XRController3D
 ## Restzeit des Item-Roulettes je Platz
 var _roulette: Array[float] = [0.0, 0.0]
 var _shown: Array[int] = [Items.NONE, Items.NONE]
+## Gezeigte Nutzungen je Platz, der Dreifach-Turbo verliert mit jeder eine Rakete.
+var _shown_uses: Array[int] = [0, 0]
+## Federt kurz nach, wenn sich das Item im Halter ändert.
+var _pop := 0.0
 var _icon: MeshInstance3D
 var _icon_next: MeshInstance3D
 var _holder_next: MeshInstance3D
@@ -110,40 +114,44 @@ func update(delta: float) -> void:
 		_update_held()
 	else:
 		_icon.position = holder.position + Vector3.UP * 0.02 * sin(_clock * 3.0)
-		_icon.basis = Basis(Vector3.UP, _clock * 2.0).scaled(Vector3.ONE * 0.17 * (1.2 if _near else 1.0))
+		_icon.basis = Basis(Vector3.UP, _clock * 2.0).scaled(Vector3.ONE * 0.17 * (1.2 if _near else 1.0) * (1.0 + 0.45 * _pop * _pop * sin(_pop * 9.0)))
 		_try_grab()
 	for hand in [kart.left_hand, kart.right_hand]:
 		_grip_down[hand] = hand.get_float("grip") > 0.6
 
 
 func _update_roulette(delta: float) -> void:
-	_roll(0, kart.item, _icon, delta)
-	_roll(1, kart.item_next, _icon_next, delta)
+	_pop = maxf(_pop - delta * 3.0, 0.0)
+	_roll(0, kart.item, kart.item_uses, _icon, delta)
+	_roll(1, kart.item_next, kart.item_next_uses, _icon_next, delta)
 	var text := Items.title(ready_item())
-	if kart.item_uses > 1 and text != "":
+	if kart.item == Items.TRIPLE and text != "":
 		text += "  x%d" % kart.item_uses
 	if label.text != text:
 		label.text = text
 
 
-func _roll(slot: int, type: int, icon: MeshInstance3D, delta: float) -> void:
+func _roll(slot: int, type: int, uses: int, icon: MeshInstance3D, delta: float) -> void:
 	if type != Items.NONE and _roulette[slot] > 0.0:
 		_roulette[slot] -= delta
 		if _roulette[slot] > 0.0:
-			_show_icon(slot, icon, int(_roulette[slot] * 12.0) % Items.NAMES.size())
+			_show_icon(slot, icon, int(_roulette[slot] * 12.0) % Items.NAMES.size(), 0)
 			return
 		kart.strong_hand().trigger_haptic_pulse("haptic", 0.0, 0.6 if slot == 0 else 0.3, 0.1, 0.0)
 		Sounds.play(self, "ready")
-	_show_icon(slot, icon, type)
+	_show_icon(slot, icon, type, uses)
 
 
-func _show_icon(slot: int, icon: MeshInstance3D, type: int) -> void:
-	if type == _shown[slot]:
+func _show_icon(slot: int, icon: MeshInstance3D, type: int, uses: int) -> void:
+	if type == _shown[slot] and uses == _shown_uses[slot]:
 		return
+	if slot == 0 and uses > 0:
+		_pop = 1.0
 	_shown[slot] = type
+	_shown_uses[slot] = uses
 	icon.visible = type != Items.NONE
 	if type != Items.NONE:
-		icon.mesh = Items.mesh(type)
+		icon.mesh = Items.mesh(type, uses)
 
 
 func _try_grab() -> void:
@@ -193,10 +201,13 @@ func _update_held() -> void:
 	if kart.item == Items.GLOVE:
 		throw = _help_aim(throw.normalized(), PUNCH_ANGLE, ItemShot.PUNCH_RANGE + 2.0)
 		swinging = true # keine Wurfbahn, der Schlag geht geradeaus
-	_show_aim(not swinging)
-	if not swinging:
+	var free := kart.cut == null and kart.race.can_drive(kart)
+	_show_aim(not swinging and free)
+	if not swinging and free:
 		_update_aim(holding_hand.global_position, throw)
-	if release:
+	if release and not free and (kart.item != Items.GLOVE or kart.cut == null):
+		_put_back() # Auf der Abkürzung landete es auf der Hauptstrecke, vor dem Start und nach dem Ziel wird nicht geworfen.
+	elif release:
 		kart.race.throw_item(kart, kart.item, holding_hand.global_position, throw)
 		holding_hand.trigger_haptic_pulse("haptic", 0.0, 0.8, 0.1, 0.0)
 		_clear()
@@ -316,6 +327,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if event.physical_keycode not in [KEY_SPACE, KEY_X]:
 		return
 	if Items.is_throwable(kart.item):
+		if kart.cut or not kart.race.can_drive(kart):
+			return
 		var dir := kart.forward() * (-1.0 if event.physical_keycode == KEY_X else 1.0) + Vector3.UP * 0.25
 		kart.race.throw_item(kart, kart.item, kart.global_position + Vector3.UP, Items.throw_velocity(dir.normalized(), kart, Items.power(kart.item)))
 		_clear()

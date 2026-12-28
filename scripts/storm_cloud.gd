@@ -22,8 +22,7 @@ func start(p_race: Race, p_thrower: Racer) -> void:
 	thrower = p_thrower
 	_cloud = Toon.instance(Items.mesh(Items.CLOUD), self)
 	_cloud.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_ring = Toon.instance(Toon.ring(RADIUS - 0.35, RADIUS), self)
-	_ring.material_override = Toon.glow(Color(Items.color(Items.CLOUD), 0.55))
+	_ring = Toon.instance(ItemModels.part("wolkenring"), self)
 	_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_rain = Bits.make("bit_tropfen", 24, self)
 	_process(0.0)
@@ -42,7 +41,7 @@ func _process(delta: float) -> void:
 	_cloud.scale = Vector3.ONE * maxf(grown * (1.7 + 0.5 * tense), 0.001)
 	_ring.visible = _age < DELAY
 	_ring.position.y = 0.25
-	_ring.scale = Vector3(1, 0.4, 1) * maxf(smoothstep(0.0, 0.5, _age), 0.01)
+	_ring.scale = Vector3(1, 0.8, 1) * RADIUS * maxf(smoothstep(0.0, 0.5, _age), 0.01)
 	_wait -= delta
 	if _wait <= 0.0:
 		_wait = 0.05
@@ -61,11 +60,23 @@ func _hit_all() -> void:
 
 ## Der Blitz selbst, auf jedem Gerät für jeden Getroffenen.
 static func strike(p_race: Race, victim: Racer) -> void:
-	var bolt := Toon.instance(ItemShapes.mesh("blitz"), victim, Transform3D(Basis.from_scale(Vector3(3.0, 7.0, 3.0)), Vector3.ZERO))
+	var mine := victim == p_race.kart
+	var size := Vector3(2.2, 7.0, 2.2) if mine else Vector3(3.4, 7.5, 3.4)
+	var bolt := Toon.instance(ItemModels.part("blitz"), victim, Transform3D(Basis.from_scale(size), Vector3.ZERO))
 	bolt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	# Beim eigenen Kart schlägt er in die Haube ein, nicht in die Augen.
-	if victim == p_race.kart:
-		bolt.position.z = -2.2
+	# Beim eigenen Kart schlägt er vor der Haube ein, nicht in die Augen.
+	if mine:
+		bolt.position.z = -3.4
+	var wave := Toon.instance(ItemModels.part("druckwelle"), bolt, Transform3D(Basis.from_scale(Vector3(3.2, 1, 3.2) / size), Vector3(0, 0.02, 0)))
+	wave.set_instance_shader_parameter("tint", Color("a58cff"))
+	wave.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var sparks := Bits.make("bit_strich", 18, bolt)
+	sparks.near = 3.0
+	sparks.streak = true
+	sparks.floor_y = victim.global_position.y + 0.05
+	sparks.burst(bolt.global_position + Vector3.UP * 0.2, 18, 7.0, 6.0, 1.0, 0.6, [Color.WHITE, Color("b9a4ff"), Color("ffe9a0")], 0.3)
 	var tween := bolt.create_tween()
-	tween.tween_property(bolt, "scale", Vector3(0.05, 7.0, 0.05), 0.35).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	tween.tween_method(func(t: float) -> void:
+		bolt.set_instance_shader_parameter("stand", minf(t * 1.7, 1.0))
+		wave.set_instance_shader_parameter("alter", t), 0.0, 1.0, 0.75)
 	tween.tween_callback(bolt.queue_free)

@@ -300,8 +300,8 @@ func choice(rect: Rect2, title: String, value: String, color: Array[Color] = SLA
 		_order -= 1
 	root.add_child(middle)
 	middle.add_child(tint)
-	label(Rect2(20, 0, tint.size.x - 34, rect.size.y), title, 36, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, tint, false, 8)
-	var text := label(Rect2(tint.size.x + 14, 0, middle.size.x - tint.size.x - 34, rect.size.y), value, 42, INK, HORIZONTAL_ALIGNMENT_CENTER, middle)
+	label(Rect2(20, 0, tint.size.x - 34, rect.size.y), title, mini(36, roundi(rect.size.y * 0.6)), Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, tint, false, 8)
+	var text := label(Rect2(tint.size.x + 14, 0, middle.size.x - tint.size.x - 34, rect.size.y), value, mini(42, roundi(rect.size.y * 0.68)), INK, HORIZONTAL_ALIGNMENT_CENTER, middle)
 	text.name = "Wert"
 	slide(middle, Vector2(260, 0))
 	for shape: UiShape in [shapes[0], middle, shapes[1]]:
@@ -326,16 +326,17 @@ func route(rect: Rect2, corners: Array, parent: Control = null, color := Color.W
 	for point in points:
 		bounds = bounds.expand(point)
 	var zoom := minf((rect.size.x - 30) / bounds.size.x, (rect.size.y - 30) / bounds.size.y)
+	var thick := clampf(minf(rect.size.x, rect.size.y) / 116.0, 0.45, 1.0)
 	for layer in 2:
 		var line := Line2D.new()
-		line.width = 20 if layer == 0 else 10
+		line.width = (20 if layer == 0 else 10) * thick
 		line.closed = true
 		line.joint_mode = Line2D.LINE_JOINT_ROUND
 		line.default_color = INK if layer == 0 else color
 		for point in points:
 			line.add_point(rect.get_center() + (point - bounds.get_center()) * zoom)
 		(parent if parent else root).add_child(line)
-	badge(rect.get_center() + (Vector2(corners[0].x, corners[0].z) - bounds.get_center()) * zoom, 13, "", RED, parent)
+	badge(rect.get_center() + (Vector2(corners[0].x, corners[0].z) - bounds.get_center()) * zoom, 13 * thick, "", RED, parent)
 
 
 ## Ecken wie auf der echten Strecke abgerundet.

@@ -37,8 +37,9 @@ const COLORS: Array[Color] = [Color("ff5a2e"), Color("ff2e3c"), Color("ff7ae0"),
 const HAZARD_COLORS: Dictionary[int, Color] = {SLIME: Color("c668ff"), FROST: Color("a8ecff"), WHIRL: Color("d8f2ff")}
 
 
-static func mesh(type: int) -> ArrayMesh:
-	return ItemModels.mesh(type)
+## uses = übrige Nutzungen, der Dreifach-Turbo zeigt so viele Raketen.
+static func mesh(type: int, uses := 0) -> ArrayMesh:
+	return ItemModels.mesh(type, uses)
 
 
 static func is_known(type: int) -> bool:

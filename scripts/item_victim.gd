@@ -5,7 +5,7 @@ extends Node3D
 const WRAP: Dictionary[int, String] = {Items.SLIME: "opfer_schleim", Items.FROST: "opfer_eis", Items.WHIRL: "opfer_wirbel"}
 const BLASTS: Array[int] = [Items.HOMING, Items.DYNAMITE]
 ## Kleinteile, sonst Sterne
-const BITS: Dictionary[int, String] = {Items.SLIME: "tropfen", Items.FROST: "scherbe", Items.WHIRL: "blatt", Items.HOMING: "funke", Items.DYNAMITE: "funke", Items.BOWLING: "platte"}
+const BITS: Dictionary[int, String] = {Items.SLIME: "tropfen", Items.FROST: "scherbe", Items.WHIRL: "blatt", Items.HOMING: "rauch", Items.DYNAMITE: "rauch", Items.BOWLING: "stern"}
 const STARS := 5
 
 ## Beim eigenen Kart kleiner und weiter weg, damit die Sicht frei bleibt.
@@ -38,11 +38,18 @@ func start(seconds: float) -> void:
 	if _wrap.visible:
 		_wrap.mesh = ItemModels.part(WRAP[type])
 	_flash.visible = not _wrap.visible and not mine
-	_flash.mesh = ItemModels.part("boom" if type in BLASTS else "pow")
+	_flash.mesh = ItemModels.part("feuerball" if type in BLASTS else "pow")
 	_bits.multimesh.mesh = ItemModels.part("bit_" + BITS.get(type, "stern"))
 	_bits.floor_y = global_position.y + 0.05
 	var color: Color = Items.color(type) if type == Items.SLIME else (Color("7ed04a") if type == Items.WHIRL else (Color("ffb040") if type in BLASTS else Color.WHITE))
-	if type != Items.FROST:
+	_bits.puff = type in BLASTS
+	_bits.near = 1.4 if mine else 0.0
+	_bits.gravity = 9.0
+	_bits.cool = Color(0.2, 0.19, 0.2) if type in BLASTS else Color(0, 0, 0, 0)
+	if type in BLASTS:   # Rauch statt Splitter, am eigenen Kart nur seitlich und klein
+		_bits.gravity = 1.5
+		_bits.burst(global_position + Vector3.UP * 0.4, 10, 5.0, 2.5, 1.0 if mine else 1.9, 0.9, [color, color.lightened(0.35)], 1.2)
+	elif type != Items.FROST:
 		_bits.burst(global_position + Vector3.UP * 0.7, 16, 4.0, 5.5, 1.2, 0.9, [color, color.lightened(0.35)], 0.8)
 	_process(0.0)
 
@@ -84,6 +91,8 @@ func _process(delta: float) -> void:
 	_flash_step()
 	_wrap_step(t, delta)
 	_star_step(t)
+	if type in BLASTS:
+		_smolder(delta)
 
 
 func _end() -> void:
@@ -95,18 +104,21 @@ func _end() -> void:
 func _flash_step() -> void:
 	if not _flash.visible:
 		return
-	var t := _age / 0.5
+	var t := _age / (0.85 if type in BLASTS else 0.5)
 	if t >= 1.0:
 		_flash.visible = false
 		return
 	_flash.position = Vector3(0, 0.9, 0)
 	if type in BLASTS:
-		_flash.rotation.y = _age * 3.0
+		_flash.position.y = 0.5
+		_flash.scale = Vector3.ONE * 1.9
+		_flash.set_instance_shader_parameter("alter", t)
+		return
 	else:
 		var camera := get_viewport().get_camera_3d()
 		if camera and camera.global_position.distance_to(global_position) > 2.0:
 			_flash.look_at(camera.global_position)
-	_flash.scale = Vector3.ONE * maxf(ItemModels.spring(_age, 15.0, 7.0) * (1.45 if type in BLASTS else 1.35) * (1.0 - smoothstep(0.55, 1.0, t)), 0.001)
+	_flash.scale = Vector3.ONE * maxf(ItemModels.spring(_age, 15.0, 7.0) * 1.35 * (1.0 - smoothstep(0.55, 1.0, t)), 0.001)
 
 
 func _wrap_step(t: float, delta: float) -> void:
@@ -125,6 +137,16 @@ func _wrap_step(t: float, delta: float) -> void:
 			_wrap.scale = Vector3.ONE * maxf(ItemModels.spring(_age, 8.0, 6.0) * leave, 0.001)
 			_wrap.position = Vector3(sin(_age * 9.0) * 0.12, 0, cos(_age * 7.0) * 0.12)
 			_drip(delta, Color("ffb01e"), 0.08)
+
+
+## Nach der Explosion qualmt es vorn aus der Haube.
+func _smolder(delta: float) -> void:
+	_wait -= delta
+	if _wait > 0.0:
+		return
+	_wait = 0.1
+	var side := randf_range(-0.35, 0.35)
+	_bits.emit(global_transform * Vector3(side, 0.55, -1.9 if mine else -1.35), Vector3(side * 0.6, 1.5, 0) + global_basis.z * 0.4, 0.7 if mine else 1.3, 0.8, Color(0.42, 0.36, 0.33), 1.5)
 
 
 func _drip(delta: float, color: Color, every: float) -> void:

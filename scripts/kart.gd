@@ -37,6 +37,13 @@ var _gas := 0.0
 var _engine: AudioStreamPlayer
 var _specs: Dictionary = VEHICLES[0]
 var _wrong_way := 0.0
+## Countdown-Stand, bei dem Gas gegeben wurde (-1 = kein Gas), und ob der Start schon gewertet ist
+var _start_press := -1.0
+var _start_done := false
+## Kurz vor dem Absprung gedrückt zählt auch noch.
+var _trick_ask := 0.0
+var _trick_held := false
+var _curb := 0.0
 ## Schnellste Drehung in Grad pro Sekunde und Rest des Wackelns bei Treffern, je Komfortstufe
 const TURN_LIMIT: Array[float] = [130.0, 72.0, 56.0]
 const SHAKE: Array[float] = [1.0, 0.5, 0.15]
@@ -53,6 +60,7 @@ const DRIFT_VIEW: Array[float] = [0.6, 0.35, 0.2]
 ## Wie fest die Reifen greifen: normal, auf Eis, im Öl
 const GRIP := 60.0
 const ICE_GRIP := 0.8
+const START_KICK := 1.2
 const OIL_GRIP := 1.6
 
 var drift := Drift.new()
@@ -60,6 +68,11 @@ var danger: DangerWatch
 var _drift_level := 0
 var _grip := GRIP
 var _skid: AudioStreamPlayer
+## Fahrtwind, wird mit dem Tempo und im Windschatten lauter
+var _air: AudioStreamPlayer
+var _place_wait := 0.0
+var _horn_wait := 0.0
+var _horn_held := false
 ## Richtung, in die das Kart rollt. Auf Eis und Öl folgt sie dem Lenken nur träge, beim Driften zeigt sie weiter nach außen.
 var _heading := Vector3.FORWARD
 var _fade: MeshInstance3D
@@ -68,6 +81,8 @@ var _dark := 0.0
 
 func setup(p_race: Race, start_distance: float, start_lateral: float) -> void:
 	super(p_race, start_distance, start_lateral)
+	# Der Weltmaßstab gilt für die ganze Brille und bliebe sonst nach dem Blitz klein.
+	$XROrigin3D.world_scale = 1.0
 	status.visible = false
 	message.visible = false
 	hud = KartHud.new()
@@ -88,6 +103,10 @@ func setup(p_race: Race, start_distance: float, start_lateral: float) -> void:
 	_engine.stream = Sounds.stream("engine")
 	_engine.volume_db = -26.0
 	add_child(_engine)
+	_air = AudioStreamPlayer.new()
+	_air.stream = Sounds.stream("air")
+	_air.volume_db = -60.0
+	add_child(_air)
 	_skid = AudioStreamPlayer.new()
 	_skid.stream = Sounds.stream("skid")
 	_skid.volume_db = -22.0
@@ -251,6 +270,11 @@ func start_gps() -> void:
 	race.say("GPS!\nfährt von selbst", 1.4)
 
 
+func _on_cut_landing() -> void:
+	Sounds.play(self, "stampf", -12.0)
+	rumble(0.6, 0.12)
+
+
 func _on_draft() -> void:
 	race.say("WINDSCHATTEN!", 1.0)
 
@@ -277,6 +301,7 @@ func on_dive(_down: bool) -> void:
 
 
 func _on_change(ride: Ride) -> void:
+	_stop_drift() # zahlt die Ladung noch aus
 	super(ride)
 	Sounds.play(self, "morph" if ride else "morph_back", -9.0)
 	rumble(0.7, 0.25)
@@ -323,12 +348,16 @@ func _process(real_delta: float) -> void:
 			_move(delta)
 	# Beim eigenen Kart nur sanftes Wackeln: Kreiseln rund um den Kopf wäre unangenehm.
 	var t := spin_left / hit_length
-	var tilt := body_tilt()
+	var whip := sin(_trick_turn()) * 0.3 * SHAKE[GameSettings.comfort]
+	var tilt := body_tilt() * Transform3D(Basis(Vector3.BACK, whip), Vector3.ZERO)
 	_look.transform = tilt
 	_show_shadow()
-	_shadow.transform = tilt * Toon.at(0, 0.075, 0, Vector3.ZERO, Vector3(0.95, 1, 1.3))
+	_shadow.transform = tilt * Toon.at(0, 0.075, 0, Vector3.ZERO, _shadow_size())
 	body.visible = rocket_left <= 0.0
 	body.transform = tilt * Transform3D(Basis.from_euler(Vector3(sin(t * 19.0) * 0.05, sin(t * 13.0) * 0.12, sin(t * 23.0) * 0.09) * t * SHAKE[GameSettings.comfort]))
+	_watch_trick(delta)
+	_watch_horn(delta)
+	_feel_curb(delta)
 	_show_drift(delta)
 	_shrink_view()
 	danger.update(delta)
@@ -338,6 +367,26 @@ func _process(real_delta: float) -> void:
 	if _engine.playing != GameSettings.sound:
 		_engine.playing = GameSettings.sound
 	_engine.pitch_scale = (0.7 + absf(speed) * 0.05 + _gas * 0.15) * PITCH[mode]
+	_hear_air(delta)
+
+
+## Fahrtwind: erst ab flottem Tempo hörbar. Im Windschatten steigt der Ton, bis der Schub kommt.
+func _hear_air(delta: float) -> void:
+	if _air.playing != GameSettings.sound:
+		_air.playing = GameSettings.sound
+	_place_wait -= delta
+	var fast := clampf((absf(speed) - 9.0) / 22.0, 0.0, 1.0)
+	var pull := draft / DRAFT_TIME
+	_air.volume_db = lerpf(_air.volume_db, linear_to_db(maxf((fast * 0.2 + pull * 0.16) * (0.4 if mode == Ride.SUB else 1.0), 0.0005)), 1.0 - exp(-6.0 * delta))
+	_air.pitch_scale = lerpf(_air.pitch_scale, 0.75 + fast * 0.45 + pull * 0.5, 1.0 - exp(-5.0 * delta))
+
+
+## Einen Platz gutgemacht oder verloren
+func on_place(better: bool) -> void:
+	if better and _place_wait <= 0.0 and race.race_time > 4.0:
+		_place_wait = 2.0
+		Sounds.play(self, "ready", -17.0)
+		rumble(0.35, 0.07)
 
 
 func _update_speed(delta: float) -> void:
@@ -347,6 +396,7 @@ func _update_speed(delta: float) -> void:
 	for hand in [left_hand, right_hand]:
 		if hand.is_button_pressed("ax_button"):
 			brake = 1.0
+	_watch_start(gas)
 	if not race.can_drive(self):
 		gas = 0.0
 		brake = 0.0
@@ -358,7 +408,10 @@ func _update_speed(delta: float) -> void:
 	elif rocket_left > 0.0 and is_piloted():
 		speed = move_toward(speed, minf(rocket_pace(), Autopilot.top_speed(self, _turn_limit())), 30.0 * delta)
 	elif boost_left > 0.0:
-		speed = move_toward(speed, boost_speed * minf(pace_factor(), 1.0), 22.0 * delta)
+		var rush := boost_speed * minf(pace_factor(), 1.0)
+		if is_piloted(): # Auch mit Schub bleibt das GPS in der Kurve auf der Straße.
+			rush = minf(rush, Autopilot.top_speed(self, _turn_limit()))
+		speed = move_toward(speed, rush, 22.0 * delta)
 	elif gps_left > 0.0 and is_piloted():
 		speed = move_toward(speed, minf(_top(), Autopilot.top_speed(self, _turn_limit())), 14.0 * delta)
 	elif brake > 0.05:
@@ -372,6 +425,59 @@ func _update_speed(delta: float) -> void:
 		if speed > top:
 			rate = 14.0 if not cut else 3.0 if _cut_rush else 34.0
 		speed = move_toward(speed, target, rate * delta)
+
+
+## Daumenstick drücken: hupen.
+func _watch_horn(delta: float) -> void:
+	_horn_wait -= delta
+	var on := Input.is_physical_key_pressed(KEY_H) or left_hand.is_button_pressed("primary_click") or right_hand.is_button_pressed("primary_click")
+	if on and not _horn_held and _horn_wait <= 0.0:
+		_horn_wait = 0.45
+		rumble(0.3, 0.1)
+		Net.honk(id)
+	_horn_held = on
+
+
+## B oder Y im Sprung: Kunststück. Dreht nur das Fahrzeug ein wenig, nie die Sicht.
+func _watch_trick(delta: float) -> void:
+	var held := _drift_pressed()
+	_trick_ask = 0.25 if held and not _trick_held else maxf(0.0, _trick_ask - delta)
+	_trick_held = held
+	if _trick_ask > 0.0 and in_the_air():
+		do_trick()
+
+
+func do_trick() -> void:
+	var before := _tricked
+	super()
+	if _tricked and not before:
+		_trick_ask = 0.0
+		Sounds.play(self, "rainbow", -14.0)
+		rumble(0.5, 0.3)
+		race.say("TRICK!", 0.9)
+
+
+## Die Randsteine rattern in den Händen, der Streifen daneben brummt.
+func _feel_curb(delta: float) -> void:
+	_curb -= delta
+	if _curb > 0.0 or mode != Ride.CAR or cut or fall_left > 0.0 or absf(speed) < 5.0 or absf(lateral) < race.track.road - 0.6:
+		return
+	_curb = clampf(0.9 / absf(speed), 0.05, 0.14)
+	rumble(0.22 if absf(lateral) < race.track.road + 0.5 else 0.12, 0.03)
+
+
+## Raketenstart: Wer das Gas erst drückt, wenn die 1 steht, schießt los.
+func _watch_start(gas: float) -> void:
+	if _start_done or not race.started or race.waiting:
+		return
+	if race.countdown >= 1.0:
+		_start_press = -1.0 if gas < 0.3 else race.countdown if _start_press < 0.0 else _start_press
+		return
+	_start_done = true
+	if gas > 0.3 and _start_press > 0.0 and _start_press < 2.0:
+		speed = maxf(speed, 8.0)
+		kick(START_KICK)
+		race.say("RAKETENSTART!", 1.1)
 
 
 func _top() -> float:
@@ -425,7 +531,7 @@ func _steer(delta: float) -> void:
 	_heading = goal if _grip >= GRIP else _heading.slerp(goal, 1.0 - exp(-_grip * delta)).normalized()
 
 
-## Im Looping und auf Abkürzungen wird nicht gedriftet, gesammelte Ladung zahlt sich vorher noch aus.
+## Im Looping, in Portalen und auf Abkürzungen wird nicht gedriftet, gesammelte Ladung zahlt sich vorher noch aus.
 func _stop_drift() -> void:
 	if drift.side != 0:
 		_end_drift(true)

@@ -10,7 +10,7 @@ const PORT := 24565
 const FIND_PORT := 24566
 const MAX_PLAYERS := 12
 ## Erhöhen, wenn sich Nachrichten ändern: verschiedene Stände passen dann nicht zusammen.
-const VERSION := 7
+const VERSION := 8
 const SEND_RATE := 24.0
 
 var active := false
@@ -64,6 +64,10 @@ func _ready() -> void:
 	multiplayer.connection_failed.connect(func() -> void: leave("Verbindung fehlgeschlagen"))
 	multiplayer.server_disconnected.connect(func() -> void: leave("Verbindung zum Host verloren"))
 	multiplayer.peer_disconnected.connect(_on_peer_left)
+	# Beim Laden oder bei kurz abgesetzter Brille antwortet ein Gerät einige Sekunden nicht. Das ist noch kein Abbruch.
+	multiplayer.peer_connected.connect(func(id: int) -> void:
+		if multiplayer.is_server() or id == 1:
+			(multiplayer.multiplayer_peer as ENetMultiplayerPeer).get_peer(id).set_timeout(0, 20000, 30000))
 
 
 func is_host() -> bool:
@@ -389,10 +393,10 @@ func _reload() -> void:
 	var old := race
 	race = null
 	if is_instance_valid(old):
-		# Zwei Bilder Zeit, damit man den Ladehinweis noch sieht.
+		# Ein paar Bilder Zeit, damit man den Ladehinweis noch sieht.
 		old.menu.show_loading(TrackList.title(track_index))
-		await get_tree().process_frame
-		await get_tree().process_frame
+		for i in 4:
+			await get_tree().process_frame
 	get_tree().paused = false
 	get_tree().reload_current_scene.call_deferred()
 
@@ -423,6 +427,8 @@ func _loaded(number: int) -> void:
 	if not is_host() or number != race_number:
 		return
 	_ready_peers.append(multiplayer.get_remote_sender_id())
+	if race and not race.waiting: # Nachzügler: Das Rennen läuft schon, er darf sofort los.
+		_go.rpc_id(multiplayer.get_remote_sender_id(), race_number)
 	_check_ready()
 
 
@@ -493,6 +499,19 @@ func _stolen(number: int, victim: int, thief: int, type: int, uses: int) -> void
 	var sender := multiplayer.get_remote_sender_id()
 	if race and number == race_number and (sender == 1 or sender == victim) and (type == Items.NONE or Items.is_known(type)):
 		race.show_theft(victim, thief, type, uses)
+
+
+## Hupen: hört jeder in der Nähe.
+func honk(id: int) -> void:
+	_honk.rpc(race_number, id)
+
+
+@rpc("any_peer", "unreliable", "call_local")
+func _honk(number: int, id: int) -> void:
+	if _valid(number, id):
+		var racer := race.find_racer(id)
+		if racer:
+			racer.honk()
 
 
 func hit(victim: int, thrower: int, type: int) -> void:

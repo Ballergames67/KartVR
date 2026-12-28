@@ -50,9 +50,9 @@ float layer_of(vec3 c, float a) {
 		return 3.0;
 	}
 	if (c.r > c.g && c.g > c.b) {
-		return high < 0.66 ? 2.0 : (rich < 0.5 ? 4.0 : 6.0);
+		return high < 0.8 ? 2.0 : (rich < 0.5 ? 4.0 : 0.0);
 	}
-	return 6.0;
+	return 0.0; // Buntes ist lackiert
 }
 
 // Steht am Anfang jeder vertex()-Funktion, bevor sich etwas bewegt.
