@@ -1115,9 +1115,9 @@ func m_barrier_pilz(b: M) -> void:
 		var wide: float = [0.34, 0.37, 0.33, 0.35][i]
 		var at := Vector3(0.05 * sin(i * 2.6), 0, z)
 		b.lathe_at(at, [Vector2(0.17, -0.03), Vector2(0.175, 0.06), Vector2(0.13, 0.16), Vector2(0.11, tall * 0.6), Vector2(0.12, tall)], 10, pale, 5, 0.05)
-		b.lathe_at(at + Vector3.UP * tall * 0.62, [Vector2(0.1, -0.02), Vector2(0.17, -0.05), Vector2(0.18, -0.035), Vector2(0.1, 0.05)], 12, pale.lightened(0.2), 5, 0.05)
+		b.lathe_at(at + Vector3.UP * tall * 0.62, [Vector2(0.1, -0.02), Vector2(0.17, -0.05), Vector2(0.18, -0.035), Vector2(0.1, 0.05)], 9, pale.lightened(0.2), 5, 0.05)
 		# Hut, darunter Lamellen
-		b.lathe_at(at + Vector3.UP * tall, [Vector2(wide * 0.86, 0.0), Vector2(wide, 0.015), Vector2(wide * 1.02, 0.05), Vector2(wide * 0.93, 0.14), Vector2(wide * 0.7, 0.235), Vector2(wide * 0.36, 0.295), Vector2(0, 0.31)], 18, caps[i], 0, 0.55)
+		b.lathe_at(at + Vector3.UP * tall, [Vector2(wide * 0.86, 0.0), Vector2(wide, 0.015), Vector2(wide * 1.02, 0.05), Vector2(wide * 0.93, 0.14), Vector2(wide * 0.7, 0.235), Vector2(wide * 0.36, 0.295), Vector2(0, 0.31)], 16, caps[i], 0, 0.55)
 		for k in 14:
 			var a := TAU * k / 14.0
 			var d := Vector3(cos(a), 0, sin(a))
@@ -1130,11 +1130,11 @@ func m_barrier_pilz(b: M) -> void:
 			var a := k * 2.4 + i
 			var t := 0.2 + 0.72 * (k / 7.0)
 			var dot := at + Vector3(cos(a) * wide * t, tall + 0.31 * sqrt(1.0 - t * t * 0.88), sin(a) * wide * t)
-			b.blob(dot, Vector3(0.045, 0.02, 0.045) * (1.25 - 0.3 * (k % 3)), Color("#fff8ec"), 5, 0.1, 0.0, 0, 0.25)
+			_scheibe(b, dot + Vector3.UP * 0.006, Vector3(cos(a) * t * 0.9, 1.0, sin(a) * t * 0.9).normalized(), 0.05 * (1.25 - 0.3 * (k % 3)), Color("#fff8ec"), Color("#fff8ec"), 5, 0.1, 7)
 	for i in 5:   # kleine Leuchtpilze und Gras
 		var at := Vector3(-0.2 + 0.05 * sin(i * 3.0), 0, -1.15 + i * 0.56)
 		b.rod(at, at + Vector3(0, 0.12, 0), 0.02, 0.016, pale, 5, 0.1, 6)
-		b.blob(at + Vector3(0, 0.13, 0), Vector3(0.06, 0.04, 0.06), Color("#8affd8"), 0, -1.0, 0.0, 0, 0.3)
+		b.lathe_at(at + Vector3(0, 0.11, 0), [Vector2(0.06, 0), Vector2(0.05, 0.03), Vector2(0, 0.05)], 7, Color("#8affd8"), 0, -1.0)
 	for i in 14:
 		var at := Vector3(-0.12 + 0.14 * sin(i * 2.4), 0, -1.22 + i * 0.185)
 		b.spike(at, at + Vector3(0.03 * sin(i * 5.0), 0.17 + 0.05 * (i % 3), 0.05 * cos(i * 3.0)), 0.016, Color("#5f9a3e").lightened(0.1 * (i % 2)), 3, 0.0, 3)
