@@ -117,12 +117,12 @@ static func arch(look: Array, radius: float, leg: float, detail: float) -> Mesh:
 				parts.append([Toon.box(Vector3(2.0 + odd * 0.5, gap * 0.95, 2.4)), Transform3D(turn, place), color])
 				for k in 4 if detail > 0.45 else 0:
 					var stud := Vector3(1.1 + odd * 0.25, (k % 2 - 0.5) * gap * 0.46, (k / 2 - 0.5) * 1.15)
-					parts.append([Toon.tube(0.36, 0.36, 0.34), Transform3D(turn * Basis(Vector3.BACK, PI / 2.0), place + turn * stud), color])
+					parts.append([Toon.tube(0.36, 0.36, 0.34), Transform3D(turn * Basis(Vector3.BACK, PI / 2.0), place + turn * stud), color, 0])
 			"ball":
 				# Luftballons: ein großer, ein kleiner daneben
-				parts.append([Toon.ball(1.4 + odd * 0.35), Transform3D(turn * Basis.from_scale(Vector3(1.08, 1.0, 1.0)), place), color])
+				parts.append([Toon.ball(1.4 + odd * 0.35), Transform3D(turn * Basis.from_scale(Vector3(1.08, 1.0, 1.0)), place), color, 0])
 				var next := Color(look[0][(i * 3 + 1) % look[0].size()] as String)
-				parts.append([Toon.ball(0.7 + odd * 0.3), Transform3D(turn, place + turn * Vector3((odd - 0.5) * 1.8, gap * 0.5, 1.2 if i % 2 else -1.2)), next])
+				parts.append([Toon.ball(0.7 + odd * 0.3), Transform3D(turn, place + turn * Vector3((odd - 0.5) * 1.8, gap * 0.5, 1.2 if i % 2 else -1.2)), next, 0])
 			_:
 				parts.append([Toon.ball(1.75 + odd * 0.75), Transform3D(Basis.from_euler(Vector3(odd * 6.0, odd * 11.0, i)) * Basis.from_scale(Vector3(1.05, 0.82 + odd * 0.2, 0.92)), place), color])
 	_cache[key] = Toon.combine(parts)

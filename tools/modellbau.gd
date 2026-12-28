@@ -242,4 +242,24 @@ func mesh() -> ArrayMesh:
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, flags)
 	m.set_meta("anim", _moving)
 	m.set_meta("sway", 0.0)
+	if _moving:
+		m.custom_aabb = _reach(m.get_aabb())
 	return m
+
+
+## Kasten, der auch die Bewegung einschließt. Sonst verschwindet am Bildrand, was sich aus der Ruhelage bewegt.
+func _reach(box: AABB) -> AABB:
+	var more := 0.0
+	var wide := 0.0
+	for i in points.size():
+		var kind := _moves_a[i * 4 + 3]
+		if kind > 6.5:
+			more = maxf(more, absf(_moves_b[i * 4 + 1]) * (1.0 if kind != 10.0 else box.size.length() * 0.5))
+		elif kind > 0.5:
+			var arm := points[i].distance_to(Vector3(_moves_a[i * 4], _moves_a[i * 4 + 1], _moves_a[i * 4 + 2]))
+			more = maxf(more, arm * minf(absf(_moves_b[i * 4 + 1]), 1.0) if kind > 3.5 else arm * 2.0)
+		if _moves_b[i * 4 + 3] != 0.0:
+			wide = maxf(wide, Vector2(points[i].x, points[i].z).length())
+	if wide > 0.0:
+		box = box.merge(AABB(Vector3(-wide, box.position.y, -wide), Vector3(wide * 2.0, box.size.y, wide * 2.0)))
+	return box.grow(more + 0.1)

@@ -459,9 +459,9 @@ func m_steinbock(b: M) -> void:
 
 
 func m_hirsch_licht(b: M) -> void:
-	var fur := Color("#6d5a6e")
-	var dark := Color("#3b3350")
-	var pale := Color("#d9d2e6")
+	var fur := Color("#a9b6d6")
+	var dark := Color("#6673a8")
+	var pale := Color("#f2f6ff")
 	var glow := Color("#8ff5dc")
 	var stars := FastNoiseLite.new()
 	stars.noise_type = FastNoiseLite.TYPE_CELLULAR
