@@ -20,7 +20,8 @@ var hoechstens := {}
 
 
 func _init() -> void:
-	fern = {antenne = 380, waffenstaender = 370}
+	# Was _nur_fern baut, kommt zu diesen Zahlen dazu; die Summe bleibt bei höchstens 450.
+	fern = {antenne = 380, getraenkeautomat = 296, waffenstaender = 370, haengebruecke = 40, hologramm = 10, miniplanet = 300, glutbecken = 280, buecherreihe = 10, buchstapel = 10, sauerstofftanks = 100, zuckerstange = 175, zuckerwatte = 250, sonnenliege = 424}
 
 
 ## Wie in der Grundlage, dazu zwei Listen je Modell: Teile, die in der groben Fassung länger halten (_wichtig),
@@ -249,6 +250,7 @@ func _schrift(b: M, text: String, mid: Vector3, h: float, right: Vector3, up: Ve
 	var one := h * 0.25
 	var n := right.cross(up).normalized()
 	var x := -(text.length() * 3.0 - 1.0) * 0.5
+	var start := b.points.size()
 	for letter in text:
 		var code: String = ZEICHEN.get(letter, ZIFFERN.get(letter, ""))
 		for line in code.split(" ", false):
@@ -257,6 +259,7 @@ func _schrift(b: M, text: String, mid: Vector3, h: float, right: Vector3, up: Ve
 				var q := mid + right * (x + int(line[i + 2])) * one + up * (int(line[i + 3]) - 2.0) * one
 				_strich(b, p, q if p != q else q + right * h * 0.02, h * w, n, c, gloss, skin)
 		x += 3.0
+	_nur_nah(b, start)
 
 
 ## Quader mit gerundeten Kanten: ebene Flächen, weiche Fasen, 44 Dreiecke. tint(ecke mit +-1) -> Farbe.
@@ -407,15 +410,17 @@ func _wuerfel(seed_: int) -> RandomNumberGenerator:
 	return r
 
 
-## Flamme aus drei Zungen ineinander, flackert um den Fuß.
+## Flamme: geschwungener Mantel von Weißgelb unten nach Rot, dazu kleine helle Zungen am Fuß. Flackert um den Fuß.
 func _flamme(b: M, at: Vector3, h: float, r: float, speed: float, shift: float, biegen := Vector3.ZERO) -> void:
 	b.move(10, b.place * at, speed, 0.15, shift)
-	for part: Array in [[1.0, 1.0, Color("#ff5a14"), Color("#ff8c1e")], [0.72, 0.72, Color("#ffa01e"), Color("#ffc83a")], [0.45, 0.46, Color("#ffd84a"), Color("#fff2b0")]]:
-		var tall: float = h * part[0]
-		var wide: float = r * part[1]
-		var front := Vector3(0, 0, -r * (1.0 - part[1]) * 0.75)
-		_rohr(b, [at + front, at + front + Vector3(0, tall * 0.22, 0) + biegen * 0.1, at + front + Vector3(0, tall * 0.55, 0) + biegen * 0.45, at + Vector3(0, tall, 0) + biegen], [wide * 0.55, wide, wide * 0.6, 0.004], part[2], LACK, -1.0, 7, 2, 1.0,
-			func(_u: float, v: float) -> Color: return (part[3] as Color).lerp(part[2], v))
+	var side := Vector3(cos(shift), 0, sin(shift)) * r * 0.55
+	_rohr(b, [at, at + Vector3(0, h * 0.18, 0) + side * 0.5, at + Vector3(0, h * 0.45, 0) + side * 0.2 + biegen * 0.3, at + Vector3(0, h * 0.72, 0) - side * 0.5 + biegen * 0.7, at + Vector3(0, h, 0) + side * 0.3 + biegen], [r * 0.75, r, r * 0.72, r * 0.34, 0.003], Color.WHITE, LACK, -1.0, 9, 2, 1.0,
+		func(_u: float, v: float) -> Color: return Color("#fff0a0").lerp(Color("#ffb428"), smoothstep(0.1, 0.35, v)).lerp(Color("#ff5a14"), smoothstep(0.38, 0.75, v)).lerp(Color("#d8260c"), smoothstep(0.8, 1.0, v)))
+	for i in 3:
+		var a := shift + TAU * i / 3.0
+		var out_ := Vector3(cos(a), 0, sin(a)) * r
+		_rohr(b, [at + out_ * 0.75, at + out_ * 1.05 + Vector3(0, h * 0.14, 0), at + out_ * 0.85 + Vector3(0, h * (0.32 + 0.07 * i), 0) + biegen * 0.2], [r * 0.3, r * 0.34, 0.003], Color.WHITE, LACK, -1.0, 6, 2, 1.0,
+			func(_u: float, v: float) -> Color: return Color("#fff6c0").lerp(Color("#ffc638"), smoothstep(0.2, 0.7, v)).lerp(Color("#ff8a1e"), smoothstep(0.75, 1.0, v)))
 	b.move(0)
 
 
@@ -514,12 +519,23 @@ func m_getraenkeautomat(b: M) -> void:
 		var glow: Color = part[2]
 		var dark := body.darkened(0.45)
 		# Gehäuse aus Rahmen um den Schacht, Rückseite, Sockel
+		var kasten := b.points.size()
+		var ort := b.place
 		_block(b, Vector3(0, 1.05, 0.12), Vector3(1.05, 1.98, 0.6), body, LACK, 0.55, 0.05, Vector3.ZERO, func(s: Vector3) -> Color: return body.darkened(0.25 if s.y < 0.0 else 0.0))
 		_paar(func(x: float) -> void: _block(b, Vector3(x * 0.475, 1.05, -0.3), Vector3(0.1, 1.98, 0.26), body, LACK, 0.55, 0.03, Vector3.ZERO, func(s: Vector3) -> Color: return body.darkened(0.25 if s.y < 0.0 else 0.0)))
 		_block(b, Vector3(0, 0.51, -0.29), Vector3(0.9, 0.86, 0.24), body, LACK, 0.55, 0.02, Vector3.ZERO, func(s: Vector3) -> Color: return body.darkened(0.2 if s.y < 0.0 else 0.0))
 		_block(b, Vector3(0, 2.01, -0.015), Vector3(1.05, 0.13, 0.83), body, LACK, 0.55, 0.035)
 		_block(b, Vector3(0, 1.99, -0.003), Vector3(1.075, 0.055, 0.87), glow, LACK, -1.0, 0.02)
 		_block(b, Vector3(0, 0.045, 0), Vector3(0.96, 0.09, 0.74), Color("#1b1c28"), BLECH, 0.0, 0.01)
+		_nur_nah(b, kasten)
+		_nur_fern(b, func(g: M) -> void:
+			g.place = ort
+			_quader(g, Vector3(0, 1.08, 0.12), Vector3(1.05, 1.98, 0.6), body, LACK, 0.55)
+			_paar(func(x: float) -> void: _quader(g, Vector3(x * 0.475, 1.08, -0.3), Vector3(0.1, 1.98, 0.26), body, LACK, 0.55))
+			_quader(g, Vector3(0, 0.515, -0.29), Vector3(0.9, 0.85, 0.24), body, LACK, 0.55)
+			_quader(g, Vector3(0, 1.985, -0.003), Vector3(1.075, 0.06, 0.87), glow, LACK, -1.0)
+			_quader(g, Vector3(0, 0.05, 0), Vector3(0.96, 0.1, 0.74), Color("#1b1c28"), LACK, 0.0)
+			g.place = Transform3D.IDENTITY)
 		# Beleuchteter Schacht mit drei Böden
 		_flaeche(b, [Vector3(-0.43, 0.95, -0.185), Vector3(0.43, 0.95, -0.185), Vector3(0.43, 1.95, -0.185), Vector3(-0.43, 1.95, -0.185)], [Color("#a9c6dc"), Color("#a9c6dc"), Color("#eaf6ff"), Color("#eaf6ff")], LACK, -1.0, Vector3.FORWARD)
 		_block(b, Vector3(0, 1.925, -0.33), Vector3(0.8, 0.03, 0.06), Color.WHITE, LACK, -1.0, 0.01)
@@ -553,10 +569,17 @@ func m_getraenkeautomat(b: M) -> void:
 			var at := Vector3(0.31 - i * 0.09, 0.78 + 0.015 * (i % 2), -0.432)
 			_flaeche(b, [at + Vector3(0, 0.055, 0), at + Vector3(-0.026, 0, 0), at + Vector3(-0.018, -0.026, 0), at + Vector3(0.018, -0.026, 0), at + Vector3(0.026, 0, 0)], Color("#c9f4ff"), LACK, -1.0, Vector3.FORWARD)
 		# Ausgabefach mit Klappe
+		var fach := b.points.size()
+		var platz := b.place
 		_block(b, Vector3(0, 0.5, -0.415), Vector3(0.74, 0.26, 0.03), Color("#c7ced9"), LACK, 0.7, 0.012)
 		_block(b, Vector3(0, 0.5, -0.43), Vector3(0.68, 0.2, 0.02), Color("#15161f"), LACK, 0.3, 0.006)
 		_block(b, Vector3(0, 0.515, -0.44), Vector3(0.64, 0.15, 0.014), Color("#2c3044"), LACK, 0.6, 0.006, Vector3(0.12, 0, 0))
 		_block(b, Vector3(0, 0.455, -0.455), Vector3(0.24, 0.022, 0.022), STAHL, LACK, 0.7, 0.006)
+		_nur_nah(b, fach)
+		_nur_fern(b, func(g: M) -> void:
+			g.place = platz
+			_flaeche(g, [Vector3(0.36, 0.38, -0.425), Vector3(-0.36, 0.38, -0.425), Vector3(-0.36, 0.62, -0.425), Vector3(0.36, 0.62, -0.425)], Color("#262938"), LACK, 0.4, Vector3.FORWARD)
+			g.place = Transform3D.IDENTITY)
 		_schrift(b, part[3], Vector3(0, 0.25, -0.412), 0.13, Vector3.LEFT, Vector3.UP, Color("#fdf6e4") if part[4] == 0 else Color("#ffe27a"), 0.3, 0.2)
 		_strich(b, Vector3(0.4, 0.15, -0.412), Vector3(-0.4, 0.15, -0.412), 0.016, Vector3.FORWARD, glow, -1.0)
 		# Seiten: Sicken, Lüftung, Kratzer, Schrauben
@@ -809,8 +832,11 @@ func m_sonnenliege(b: M) -> void:
 		_rohr(b, [Vector3(x * 0.345, 0.32, -0.74), Vector3(x * 0.345, 0.325, -0.3), Vector3(x * 0.345, 0.325, 0.45), Vector3(x * 0.345, 0.325, 0.62)], [0.026], white, LACK, 0.4, 8, 2)
 		_rohr(b, [Vector3(x * 0.345, 0.33, 0.42), Vector3(x * 0.345, 0.62, 0.76), Vector3(x * 0.345, 0.95, 1.12)], [0.024], white, LACK, 0.4, 8, 2)
 		for z: float in [-0.65, 0.42]:
+			var leg := b.points.size()
 			_stab(b, Vector3(x * 0.32, 0.0, z), Vector3(x * 0.34, 0.33, z), 0.028, 0.028, white, LACK, 0.4, 9)
 			_stab(b, Vector3(x * 0.32, 0.0, z), Vector3(x * 0.321, 0.05, z), 0.036, 0.036, Color("#3a3d4c"), GLATT, 0.1, 9)
+			_nur_nah(b, leg)
+			_nur_fern(b, func(g: M) -> void: _stab(g, Vector3(x * 0.32, 0.0, z), Vector3(x * 0.34, 0.33, z), 0.034, 0.034, white, LACK, 0.4, 3, false))
 		_stab(b, Vector3(x * 0.345, 0.3, 0.6), Vector3(x * 0.345, 0.68, 0.84), 0.014, 0.014, STAHL, LACK, 0.5, 6)
 		_niete(b, Vector3(x * 0.372, 0.33, 0.45), Vector3(x, 0, 0), 0.022, MESSING))
 	for q: Array in [[0.325, -0.74], [0.18, 0.42], [0.18, -0.65], [0.95, 1.12]]:
@@ -827,7 +853,7 @@ func m_sonnenliege(b: M) -> void:
 	_kasten(b, Vector3(0, 0.96, 0.955), Vector3(0.54, 0.12, 0.17), Color("#ff9f6b"), GLATT, 0.0, 0.6, 8, 14, Vector3(-0.72, 0, 0))
 	# Eimer mit Henkel, Schaufel und Seestern
 	var pail := Color("#e0487a")
-	_dreh(b, Transform3D(Basis.IDENTITY, Vector3(0.85, 0, -0.6)), _hoch([[0, 0], [0.07, 0], [0.076, 0.01], [0.1, 0.21], [0.108, 0.215], [0.108, 0.235], [0.096, 0.235], [0.09, 0.19], [0, 0.2]]), 16, pail, LACK, 0.4, func(_u: float, p: Vector2) -> Color: return Color("#e9cf96") if p.x < 0.092 and p.y > 0.18 else (Color("#ffd35c") if p.y > 0.2 else pail))
+	_dreh(b, Transform3D(Basis.IDENTITY, Vector3(0.85, 0, -0.6)), _hoch([[0, 0], [0.07, 0], [0.076, 0.01], [0.0985, 0.198], [0.1, 0.21], [0.108, 0.215], [0.108, 0.235], [0.096, 0.235], [0.09, 0.19], [0, 0.2]]), 16, pail, LACK, 0.4, func(_u: float, p: Vector2) -> Color: return Color("#e9cf96") if p.x < 0.097 and p.y > 0.18 else (Color("#ffd35c") if p.y > 0.205 else pail))
 	_rohr(b, [Vector3(0.745, 0.215, -0.6), Vector3(0.77, 0.28, -0.63), Vector3(0.85, 0.31, -0.65), Vector3(0.93, 0.28, -0.63), Vector3(0.955, 0.215, -0.6)], [0.008], white, LACK, 0.4, 5, 3)
 	_stab(b, Vector3(0.87, 0.17, -0.58), Vector3(0.93, 0.35, -0.55), 0.012, 0.012, Color("#ffd35c"), LACK, 0.4, 6)
 	_platte(b, Transform3D(Basis.from_euler(Vector3(-PI / 2.0, 0.3, 0)), Vector3(0.62, 0.012, -0.72)), range(10).map(func(i: int) -> Vector2: return Vector2.from_angle(TAU * i / 10.0) * (0.09 if i % 2 == 0 else 0.038)), 0.03, Color("#ff8a4c"), SAND, 0.0, 0.012)
@@ -836,6 +862,7 @@ func m_sonnenliege(b: M) -> void:
 func m_glutbecken(b: M) -> void:
 	var iron := Color("#565c74")
 	var edge := Color("#8a92a8")
+	var start := b.points.size()
 	_dreh(b, Transform3D.IDENTITY, _hoch([[0, 0], [0.48, 0], [0.5, 0.015], [0.5, 0.07], [0.47, 0.09], [0.4, 0.1], [0.38, 0.14], [0.27, 0.2], [0.17, 0.27], [0.14, 0.33], [0.185, 0.37], [0.185, 0.41], [0.14, 0.45], [0.125, 0.55], [0.13, 0.72], [0.15, 0.82], [0.2, 0.86], [0.2, 0.9], [0.3, 0.96], [0.5, 1.07], [0.66, 1.2], [0.74, 1.32], [0.755, 1.33], [0.8, 1.35], [0.8, 1.46], [0.785, 1.5], [0.73, 1.5], [0.71, 1.47], [0.62, 1.38], [0, 1.34]]), 30, iron, LACK, 0.4,
 		func(u: float, p: Vector2) -> Color: return (Color("#ff7a24").lerp(iron, smoothstep(0.45, 0.74, p.x)) if p.y > 1.33 and p.x < 0.72 else (edge if p.x > 0.76 else iron.darkened(0.12 * sin(u * TAU * 9.0) * sin(p.y * 40.0)))))
 	for i in 16:
@@ -853,6 +880,9 @@ func m_glutbecken(b: M) -> void:
 		_niete(b, way * 0.7 + Vector3(0, 1.24, 0), (way - Vector3.UP * 0.4).normalized(), 0.055, edge, 8)
 		_ring(b, way * 0.745 + Vector3(0, 1.17, 0), 0.075, 0.013, side.cross(Vector3.UP).normalized(), MESSING, LACK, 0.6, 14, Vector3.ONE, Callable(), 5)
 		_rohr(b, [way.rotated(Vector3.UP, 0.78) * 0.2 + Vector3(0, 0.27, 0), way.rotated(Vector3.UP, 0.78) * 0.36 + Vector3(0, 0.2, 0), way.rotated(Vector3.UP, 0.78) * 0.47 + Vector3(0, 0.1, 0), way.rotated(Vector3.UP, 0.78) * 0.53 + Vector3(0, 0.025, 0)], [0.03, 0.045, 0.045, 0.028], edge, LACK, 0.45, 7, 2)
+	_nur_nah(b, start)
+	_nur_fern(b, func(g: M) -> void: _dreh(g, Transform3D.IDENTITY, _hoch([[0.5, 0], [0.48, 0.1], [0.15, 0.3], [0.135, 0.72], [0.2, 0.88], [0.66, 1.2], [0.8, 1.36], [0.79, 1.5], [0.7, 1.46], [0, 1.4]]), 10, iron, LACK, 0.4,
+		func(_u: float, p: Vector2) -> Color: return Color("#ff7a24") if p.x < 0.72 and p.y > 1.38 else (edge if p.x > 0.76 else iron)))
 	# Glühende Kohlen
 	var r := _wuerfel(5)
 	for i in 22:
@@ -975,7 +1005,10 @@ func m_neonschild(b: M) -> void:
 				var a := (k / 3.0) * PI / 2.0 + (0.0 if q == [1, 1] else (PI / 2.0 if q == [-1, 1] else (PI if q == [-1, -1] else -PI / 2.0)))
 				way.append(Vector3(q[0] * (part[0] - c) + cos(a) * c, 2.32 + q[1] * (part[1] - c) + sin(a) * c, -0.125 if part[2] > 0.02 else -0.075))
 		way.append(way[0])
+		var start := b.points.size()
 		_neon(b, way, part[2], part[3])
+		if part[2] < 0.02:
+			_nur_nah(b, start)
 	for x: float in [-0.95, -0.3, 0.3, 0.95]:
 		_paar(func(s: float) -> void: _block(b, Vector3(x, 2.32 + s * 0.8, -0.1), Vector3(0.05, 0.1, 0.05), Color("#c9cfe0"), LACK, 0.5, 0.012))
 	# Drei Winkel: innen gefüllt, außen Schlauch
@@ -1055,6 +1088,7 @@ func m_hologramm(b: M) -> void:
 	var navy := Color("#26286a")
 	var cyan := Color("#49d2ff")
 	var pink := Color("#ff4fc4")
+	var start := b.points.size()
 	# Projektor: Sockel in Stufen, Leuchtring, Linse, Felder
 	_dreh(b, Transform3D.IDENTITY, _hoch([[0, 0], [2.2, 0], [2.2, 0.1], [2.12, 0.16], [2.08, 0.4], [1.95, 0.5], [1.95, 0.56], [1.78, 0.6], [1.75, 0.68], [1.55, 0.7], [1.5, 0.62], [0.9, 0.56], [0.85, 0.62], [0.6, 0.66], [0, 0.7]]), 36, navy, LACK, 0.5,
 		func(_u: float, p: Vector2) -> Color: return Color("#1b1c4a") if p.x < 1.52 and p.x > 0.87 else (cyan.darkened(0.2) if p.x < 0.62 else navy.lightened(0.08 * float(p.y > 0.45))))
@@ -1085,7 +1119,17 @@ func m_hologramm(b: M) -> void:
 			var a := TAU * i / 24.0
 			var way := Vector3(cos(a), 0, sin(a))
 			_stab(b, way * (q[1] - (0.22 if i % 6 == 0 else 0.13)) + Vector3(0, q[0], 0), way * (q[1] - 0.04) + Vector3(0, q[0], 0), 0.014, 0.014, pink.lightened(0.3), LACK, -1.0, 4, false)
+	_nur_nah(b, start)
+	_nur_fern(b, func(g: M) -> void:
+		g.move(0)
+		_dreh(g, Transform3D.IDENTITY, _hoch([[2.2, 0], [2.2, 0.12], [1.95, 0.54], [1.72, 0.68], [0, 0.66]]), 12, navy, LACK, 0.5, func(_u: float, p: Vector2) -> Color: return cyan if p.x < 0.1 else navy)
+		_dreh(g, Transform3D.IDENTITY, _hoch([[1.76, 0.69], [1.55, 0.705]]), 12, cyan, LACK, -1.0)
+		_los(g, spin)
+		for q: Array in [[5.6, 2.38], [1.6, 2.18]]:
+			_ring(g, Vector3(0, q[0], 0), q[1], 0.06, Vector3.UP, pink, LACK, -1.0, 11, Vector3.ONE, Callable(), 3)
+		g.move(0))
 	# Das Bild: ein Rennwagen aus Licht mit hellen Kanten
+	start = b.points.size()
 	var k := Koerper.new(LACK, 0.3)
 	k.grain = 0.0
 	var body := Color("#38c4ff")
@@ -1120,6 +1164,26 @@ func m_hologramm(b: M) -> void:
 		return Vector3(sin(a) * 0.342, 3.96 + 0.16 * v, 0.3 - cos(a) * 0.342), Color("#f2ffff"), LACK, -1.0)
 	_dreh(b, Transform3D(Basis.IDENTITY, Vector3(0, 3.4, 0.35)), _hoch([[0.33, 0], [0.3, 0.2], [0.14, 0.32]]), 12, Color("#4fcdff"), LACK, -1.0)
 	_ring(b, Vector3(0, 3.62, -0.2), 0.17, 0.026, Vector3(0, 0.6, 1), glanz, LACK, -1.0, 14, Vector3.ONE, Callable(), 5)
+	_nur_nah(b, start)
+	_nur_fern(b, func(g: M) -> void:
+		_los(g, spin)
+		var rumpf := [[1.42, 0.05], [1.2, 0.48], [0.45, 0.68], [-0.9, 0.42], [-1.68, 0.05]]
+		for i in 4:
+			_stab(g, Vector3(0, 2.95 + 0.1 * rumpf[i][0], rumpf[i][0]), Vector3(0, 2.95 + 0.1 * rumpf[i + 1][0], rumpf[i + 1][0]), rumpf[i][1], rumpf[i + 1][1], body, LACK, -1.0, 6, false)
+		_perle(g, Vector3(0, 3.88, 0.3), 0.33, Color("#6fdcff"), LACK, -1.0, 3, 5)
+		_quader(g, Vector3(0, 4.3, 1.75), Vector3(2.3, 0.12, 0.5), Color("#8fe4ff"), LACK, -1.0)
+		_paar(func(x: float) -> void:
+			_stab(g, Vector3(x * 0.4, 3.2, 1.2), Vector3(x * 0.6, 4.3, 1.7), 0.06, 0.06, Color("#8fe4ff"), LACK, -1.0, 3, false)
+			for z: float in [-1.0, 1.0]:
+				for ecke in 6:
+					var e := Vector3(0, cos(TAU * ecke / 6.0), sin(TAU * ecke / 6.0))
+					var f := Vector3(0, cos(TAU * (ecke + 1) / 6.0), sin(TAU * (ecke + 1) / 6.0))
+					var links := Vector3(x * 0.9, 2.9, z)
+					var rechts := Vector3(x * 1.2, 2.9, z)
+					_flaeche(g, [links + e * 0.65, links + f * 0.65, rechts + f * 0.65, rechts + e * 0.65], Color("#8fe0fa"), LACK, -1.0, e + f)
+				for q: Array in [[0.9, 0.65, -1.0, "#8fe0fa"], [1.2, 0.65, 1.0, "#a8ecff"], [1.21, 0.3, 1.0, "#e6fcff"]]:
+					_flaeche(g, range(6).map(func(m: int) -> Vector3: return Vector3(x * float(q[0]), 2.9 + cos(TAU * m / 6.0) * float(q[1]), z + sin(TAU * m / 6.0) * float(q[1]))), Color(q[3]), LACK, -1.0, Vector3(x * float(q[2]), 0, 0)))
+		g.move(0))
 	b.move(0)
 
 
@@ -1138,14 +1202,14 @@ func m_energiekristall(b: M) -> void:
 		for row in 4:
 			var p: Array = [spot.call(i, row), spot.call(i + 1, row), spot.call(i + 1, row + 1), spot.call(i, row + 1)]
 			var mid: Vector3 = (p[0] + p[1] + p[2] + p[3]) * 0.25
-			var tone := violet.lightened(0.22 * absf(sin(i * 2.3 + row * 1.7))).darkened(0.18 * absf(cos(i * 1.3 + row)))
+			var tone := violet.lightened(0.12 * absf(sin(i * 2.3 + row * 1.7))).darkened(0.18 * absf(cos(i * 1.3 + row)))
 			var n := way + Vector3.UP * (0.25 if row > 1 else -0.25)
-			var ink := func(at: Vector3) -> Color: return tone.lerp(Color("#ffd2ff"), 0.55 * smoothstep(0.7, 0.0, absf(at.y - 1.2)))
+			var ink := func(at: Vector3) -> Color: return tone.lerp(Color("#f3a0ff"), 0.45 * smoothstep(0.6, 0.0, absf(at.y - 1.2)))
 			# geschliffen: jede Fläche in vier Dreiecke um einen leicht erhobenen Punkt
 			var high: Vector3 = mid + n.normalized() * 0.03
 			for e in 4:
 				if p[e].distance_to(p[(e + 1) % 4]) > 0.001:
-					_flaeche(b, [p[e], p[(e + 1) % 4], high], [ink.call(p[e]), ink.call(p[(e + 1) % 4]), (ink.call(high) as Color).lightened(0.15)], LACK, 0.85, n)
+					_flaeche(b, [p[e], p[(e + 1) % 4], high], [ink.call(p[e]), ink.call(p[(e + 1) % 4]), (ink.call(high) as Color).lightened(0.1)], LACK, 0.85, n)
 			_stab(b, p[0], p[3], 0.011, 0.011, Color("#ffc4ff"), LACK, -1.0, 4, false)
 			if row > 0:
 				_stab(b, p[0], p[1], 0.009, 0.009, Color("#ffc4ff"), LACK, -1.0, 4, false)
@@ -1179,21 +1243,28 @@ func m_energiekristall(b: M) -> void:
 	b.move(0)
 
 
+## Halbmesser eines fünfzackigen Sterns in Richtung a (0 = oben, dort eine Spitze); rund 0 = gerade Kanten, 1 = wellig.
+func _sternrand(a: float, r: float, innen: float, rund: float) -> float:
+	var w := absf(fposmod(a / TAU * 5.0 + 0.5, 1.0) - 0.5) * 2.0   # 0 = Spitze, 1 = Tal
+	var ang := w * PI / 5.0
+	var s := r * innen * sin(PI / 5.0) / (r * sin(ang) + innen * sin(PI / 5.0 - ang))
+	return lerpf(s, r * lerpf(0.94, innen / r * 1.04, 0.5 - 0.5 * cos(PI * w)), rund)
+
+
+## Wölbung des Sterns (0..1) in Richtung a beim Anteil v zwischen Mitte und Rand.
+func _sternwoelbung(a: float, v: float) -> float:
+	return cos(v * PI / 2.0) * (1.0 - 0.17 * absf(fposmod(a / TAU * 5.0 + 0.5, 1.0) - 0.5) * 2.0 * pow(sin(PI * v), 2.0))
+
+
 ## Stern mit runden Zacken, bauchig, Mitte bei at: beide Seiten als Gitter. dick(v) = Wölbung.
 func _stern(b: M, at: Vector3, r: float, innen: float, tief: float, turn: float, rund: float, c: Color, gloss: float, rows: int, cols: int, tint := Callable()) -> void:
-	var rim := func(a: float) -> float:
-		var w := absf(fposmod(a / TAU * 5.0 + 0.5, 1.0) - 0.5) * 2.0   # 0 = Spitze, 1 = Tal
-		var ang := w * PI / 5.0
-		# gerade Kante von der Spitze (r) zum Tal (innen)
-		var s := r * innen * sin(PI / 5.0) / (r * sin(ang) + innen * sin(PI / 5.0 - ang))
-		return lerpf(s, r * lerpf(0.94, innen / r * 1.04, 0.5 - 0.5 * cos(PI * w)), rund)
 	for side: float in [-1.0, 1.0]:
-		b.inside = false
+		var mitte := b.points.size()
 		b.grid(rows, cols, func(u: float, v: float) -> Vector3:
-			var a := TAU * u * side
-			var far: float = rim.call(a) * sin(v * PI / 2.0)
-			var ridge := 1.0 - 0.28 * absf(fposmod(a / TAU * 5.0 + 0.5, 1.0) - 0.5) * 2.0 * sin(PI * v)
-			return at + Vector3(sin(a + turn) * far, cos(a + turn) * far, side * tief * 0.5 * cos(v * PI / 2.0) * ridge), c, LACK, gloss, tint)
+			var a := -TAU * u * side
+			var far := _sternrand(a, r, innen, rund) * sin(v * PI / 2.0)
+			return at + Vector3(sin(a + turn) * far, cos(a + turn) * far, side * tief * 0.5 * _sternwoelbung(a, v)), c, LACK, gloss, tint)
+		_pol(b, mitte, cols, Vector3(0, 0, side))
 		# Kante der Vorder- und Rückseite zeigt nach außen, damit keine Naht bleibt
 		var s := b.points.size() - cols - 1
 		for i in cols + 1:
@@ -1213,8 +1284,8 @@ func m_sternschnuppe(b: M) -> void:
 		var way := (to - from).normalized()
 		var side := Vector3(-way.y, way.x, 0)
 		var bow := side * 0.07 * (1.0 if i % 2 else -1.0)
-		_rohr(b, [from, from.lerp(to, 0.2) + bow * 0.4, from.lerp(to, 0.5) + bow, from.lerp(to, 0.8) + bow * 0.4, to], [0.11, 0.155, 0.12, 0.06, 0.004], c, LACK, -1.0, 12, 3, 1.0, func(_u: float, v: float) -> Color: return c.lightened(0.35 * (1.0 - v)))
-		_paar(func(z: float) -> void: _rohr(b, [from.lerp(to, 0.12) + bow * 0.25 + Vector3(0, 0, z * 0.1), from.lerp(to, 0.35) + bow * 0.75 + Vector3(0, 0, z * 0.115), from.lerp(to, 0.66) + bow * 0.75 + Vector3(0, 0, z * 0.075)], [0.02, 0.05, 0.004], c.lightened(0.55), LACK, -1.0, 6, 3))
+		_rohr(b, [from, from.lerp(to, 0.2) + bow * 0.4, from.lerp(to, 0.5) + bow, from.lerp(to, 0.8) + bow * 0.4, to], [0.11, 0.155, 0.12, 0.06, 0.004], c, LACK, -1.0, 12, 3, 1.0, func(_u: float, v: float) -> Color: return c.lightened(0.08 * (1.0 - v)))
+		_paar(func(z: float) -> void: _rohr(b, [from.lerp(to, 0.12) + bow * 0.25 + Vector3(0, 0, z * 0.1), from.lerp(to, 0.35) + bow * 0.75 + Vector3(0, 0, z * 0.115), from.lerp(to, 0.66) + bow * 0.75 + Vector3(0, 0, z * 0.075)], [0.02, 0.05, 0.004], c.lightened(0.4), LACK, -1.0, 6, 3))
 		# Funken am Weg
 		for k in 2:
 			var at := from.lerp(to, 0.5 + 0.3 * k) + side * (0.13 if i % 2 else -0.12) + Vector3(0, 0, -0.09 + 0.18 * ((i + k) % 2))
@@ -1233,8 +1304,11 @@ func m_lachstern(b: M) -> void:
 	var lift := [7, Vector3.ZERO, 1.8, 0.18, 0.0]
 	_los(b, lift)
 	var gold := Color("#ffd332")
-	_stern(b, Vector3(0, 1.26, -0.03), 1.11, 0.62, 0.42, 0.0, 0.5, gold, 0.55, 14, 80, func(u: float, v: float) -> Color: return Color("#ffe36a").lerp(Color("#f4a81e"), smoothstep(0.45, 1.0, v) * 0.75).lightened(0.12 * maxf(0.0, cos(TAU * u)) * v))
-	var z := func(x: float, y: float) -> float: return -0.225 + 0.3 * (x * x + (y - 1.26) * (y - 1.26))
+	_stern(b, Vector3(0, 1.26, -0.03), 1.11, 0.62, 0.42, 0.0, 0.5, gold, 0.5, 12, 70, func(u: float, v: float) -> Color: return Color("#ffd42e").lerp(Color("#f09a12"), smoothstep(0.4, 1.0, v) * 0.75).lightened(0.1 * maxf(0.0, cos(TAU * u)) * v))
+	var z := func(x: float, y: float) -> float:   # Vorderseite des Sterns an dieser Stelle
+		var a := atan2(x, y - 1.26)
+		var v := asin(minf(1.0, Vector2(x, y - 1.26).length() / _sternrand(a, 1.11, 0.62, 0.5))) * 2.0 / PI
+		return -0.03 - 0.21 * _sternwoelbung(a, v)
 	# Augen mit Glanz, Lider, Brauen
 	_paar(func(x: float) -> void:
 		var at := Vector3(x * 0.235, 1.3, z.call(0.235, 1.3))
@@ -1243,7 +1317,8 @@ func m_lachstern(b: M) -> void:
 		_perle(b, at + Vector3(-x * 0.014, -0.008, -0.05), 0.074, Color("#100c12"), LACK, 1.0, 6, 10, Vector3(0.82, 1.0, 0.4))
 		_perle(b, at + Vector3(0.032, 0.05, -0.077), 0.026, Color.WHITE, LACK, -1.0, 4, 7)
 		_perle(b, at + Vector3(-0.022, -0.04, -0.076), 0.013, Color.WHITE, LACK, -1.0, 3, 6)
-		_rohr(b, [at + Vector3(-x * 0.09, 0.19, 0.0), at + Vector3(x * 0.01, 0.225, -0.008), at + Vector3(x * 0.1, 0.185, 0.012)], [0.012, 0.02, 0.008], Color("#a8631a"), GLATT, 0.1, 6, 3)
+		var braue: Array = [[0.14, 1.495], [0.19, 1.525], [0.25, 1.53], [0.335, 1.485]].map(func(q: Array) -> Vector3: return Vector3(x * q[0], q[1], float(z.call(q[0], q[1])) - 0.012))
+		_rohr(b, braue, [0.012, 0.021, 0.021, 0.008], Color("#a8631a"), GLATT, 0.1, 6, 3)
 		_perle(b, Vector3(x * 0.46, 1.08, z.call(0.46, 1.08) + 0.012), 0.12, Color("#ff8a92"), LACK, 0.4, 6, 12, Vector3(1.0, 0.62, 0.3)))
 	# Lachender Mund mit Zähnen und Zunge
 	var mund := func(u: float, v: float, tief: float) -> Vector3:
@@ -1251,10 +1326,10 @@ func m_lachstern(b: M) -> void:
 		var top := 1.02 + 0.045 * pow(absf(u * 2.0 - 1.0), 2.0)
 		var low := top - 0.17 * sqrt(maxf(0.0, 1.0 - pow(u * 2.0 - 1.0, 2.0)))
 		var y := lerpf(low, top, v)
-		return Vector3(x, y, z.call(x, y) - tief)
-	for q: Array in [[0.0, 1.0, 0.012, Color("#6e1424")], [0.0, 0.42, 0.018, Color("#ff6a78")], [0.78, 1.0, 0.018, Color("#fffaf0")]]:
+		return Vector3(x, y, float(z.call(x, y)) - tief)
+	for q: Array in [[0.0, 1.0, 0.014, Color("#6e1424")], [0.0, 0.42, 0.021, Color("#ff6a78")], [0.78, 1.0, 0.021, Color("#fffaf0")]]:
 		b.inside = true
-		b.grid(3, 16, func(u: float, v: float) -> Vector3: return mund.call(lerpf(0.06, 0.94, u) if q[2] > 0.013 else u, lerpf(q[0], q[1], v), q[2]), q[3], LACK, 0.5)
+		b.grid(3, 16, func(u: float, v: float) -> Vector3: return mund.call(lerpf(0.06, 0.94, u) if q[2] > 0.015 else u, lerpf(q[0], q[1], v), q[2]), q[3], LACK, 0.5)
 		b.inside = false
 		if b.normals[b.normals.size() - 30].z > 0.0:
 			for i in range(b.normals.size() - 68, b.normals.size()):
@@ -1287,21 +1362,31 @@ func m_miniplanet(b: M) -> void:
 			return at + d * r * (1.0 + float(krater.call(d, list)) + rough * n.get_noise_3dv(d * 2.0)), Color.WHITE, LACK, 0.35, func(u: float, v: float) -> Color:
 			var d := Vector3(cos(TAU * u) * cos(PI * (v - 0.5)), sin(PI * (v - 0.5)), sin(TAU * u) * cos(PI * (v - 0.5)))
 			return (tint.call(d) as Color).darkened(clampf(-float(krater.call(d, list)) * 6.0, 0.0, 0.4)).lightened(clampf(float(krater.call(d, list)) * 4.0, 0.0, 0.3)))
-	var tones := [Color("#e8784a"), Color("#ffb27a"), Color("#f49058"), Color("#ffd0a0"), Color("#ee8450"), Color("#ffbe8c"), Color("#e06e48")]
+	var tones := [Color("#d9582c"), Color("#ff9a55"), Color("#ee7236"), Color("#ffc083"), Color("#e2622f"), Color("#ffa566"), Color("#c94c28")]
 	kugel.call(Vector3(0, 1.2, 0), 0.785, 26, 44, spots, func(d: Vector3) -> Color:
-		var f := clampf((d.y * 0.5 + 0.5) * 6.0 + 0.7 * n.get_noise_3d(d.x * 1.2, d.y * 3.0, d.z * 1.2), 0.0, 5.99)
+		var f := clampf((d.y * 0.5 + 0.5) * 6.0 + 0.38 * n.get_noise_3d(d.x * 1.4, d.y * 3.0, d.z * 1.4), 0.0, 5.99)
 		return (tones[int(f)] as Color).lerp(tones[int(f) + 1], smoothstep(0.35, 0.65, fposmod(f, 1.0))), 0.012)
 	# Ringe: flache Bänder mit Lücke, dazwischen Brocken
 	b.move(2, b.place * Vector3(0, 1.2, 0), 0.5, 0.3)
 	var axis := Vector3(0.0, 1, 0.42).normalized()
 	var lay := _richt(Vector3(0, 1.2, 0), axis)
+	var start := b.points.size()
 	for q: Array in [[1.06, 1.2, Color("#fff0c8")], [1.23, 1.36, Color("#f2cf96")], [1.42, 1.53, Color("#ff9ec4")]]:
 		_dreh(b, lay, [Vector2(q[0], -0.008), Vector2(q[1], -0.012), Vector2(q[1], 0.012), Vector2(q[0], 0.008), Vector2(q[0], -0.008)], 48, q[2], LACK, 0.6, func(u: float, p: Vector2) -> Color: return (q[2] as Color).darkened(0.12 * (0.5 + 0.5 * sin(u * TAU * 7.0 + p.x * 20.0))))
+	_nur_nah(b, start)
+	_nur_fern(b, func(g: M) -> void:
+		g.move(2, Vector3(0, 1.2, 0), 0.5, 0.3)
+		for q: Array in [[1.06, 1.36, Color("#f8dfae")], [1.42, 1.53, Color("#ff9ec4")]]:
+			_dreh(g, lay, [Vector2(q[1], 0.006), Vector2(q[0], 0.006)], 18, q[2], LACK, 0.6)
+			_dreh(g, lay, [Vector2(q[0], -0.006), Vector2(q[1], -0.006)], 18, (q[2] as Color).darkened(0.1), LACK, 0.6)
+		g.move(0))
+	start = b.points.size()
 	var r := _wuerfel(4)
 	for i in 22:
 		var a := TAU * i / 22.0 + r.randf() * 0.2
 		var rad: float = [1.215, 1.39, 1.0][i % 3]
 		_perle(b, lay * Vector3(cos(a) * rad, r.randf_range(-0.03, 0.03), sin(a) * rad), r.randf_range(0.018, 0.042), Color("#ffe9d0").darkened(r.randf() * 0.25), FELS, 0.1, 3, 5)
+	_nur_nah(b, start)
 	# Mond
 	b.move(2, b.place * Vector3(0, 1.2, 0), 1.2, 0.3)
 	kugel.call(Vector3(1.7, 1.5, 0.3), 0.197, 12, 20, [[Vector3(0.2, 0.3, -0.9), 0.4], [Vector3(-0.7, -0.1, -0.6), 0.32], [Vector3(0.5, -0.6, -0.4), 0.28], [Vector3(0.6, 0.5, 0.6), 0.45]], func(d: Vector3) -> Color: return Color("#8fd8fb").lerp(Color("#5fb4e6"), 0.5 + 0.9 * n.get_noise_3dv(d * 2.0)), 0.01)
@@ -1328,7 +1413,7 @@ func m_kerze(b: M) -> void:
 	var k := Koerper.new(GLATT, 0.25)
 	k.grain = 0.0
 	k.limb([Vector3(0, 0.5, 0), Vector3(0, 1.2, 0), Vector3(0, 1.78, 0)], [0.262, 0.258, 0.255], wax, 0.02, 3)
-	for q: Array in [[0.4, 1.86, 0.75, 0.05], [1.3, 1.84, 1.25, 0.045], [2.2, 1.87, 0.95, 0.052], [3.1, 1.85, 1.42, 0.042], [3.9, 1.86, 0.68, 0.055], [4.8, 1.84, 1.1, 0.045], [5.6, 1.86, 1.35, 0.05]]:
+	for q: Array in [[0.4, 1.86, 0.84, 0.05], [1.3, 1.84, 1.25, 0.045], [2.2, 1.87, 0.95, 0.052], [3.1, 1.85, 1.42, 0.042], [3.9, 1.86, 0.88, 0.055], [4.8, 1.84, 1.1, 0.045], [5.6, 1.86, 1.35, 0.05]]:
 		var way := Vector3(cos(q[0]), 0, sin(q[0]))
 		k.limb([way * 0.2 + Vector3(0, q[1], 0), way * 0.262 + Vector3(0, q[1] - 0.12, 0), way * 0.262 + Vector3(0, q[2], 0)], [q[3], q[3] * 0.85, q[3] * 0.8], wax, 0.03, 3)
 		k.ball(way * 0.27 + Vector3(0, q[2] - 0.01, 0), Vector3(1, 1.3, 1) * q[3] * 1.05, wax, 0.02)
@@ -1343,9 +1428,6 @@ func m_kerze(b: M) -> void:
 	b.grid(12, 16, func(u: float, v: float) -> Vector3:
 		var rad := 0.132 * pow(sin(PI * pow(v, 0.62)), 0.9) if v < 1.0 else 0.0
 		return Vector3(cos(TAU * u) * rad + 0.02 * v * v, 1.96 + 0.64 * v, sin(TAU * u) * rad), Color("#ffc23a"), LACK, -1.0, func(_u: float, v: float) -> Color: return Color("#5a8cff").lerp(Color("#ffb02e"), smoothstep(0.02, 0.22, v)).lerp(Color("#fff0a0"), smoothstep(0.35, 0.85, v)))
-	b.grid(7, 10, func(u: float, v: float) -> Vector3:
-		var rad := 0.075 * sin(PI * pow(v, 0.7)) if v < 1.0 else 0.0
-		return Vector3(cos(TAU * u) * rad, 2.02 + 0.33 * v, sin(TAU * u) * rad - 0.068 * sin(PI * v)), Color("#fffbe0"), LACK, -1.0)
 	b.move(0)
 
 
@@ -1353,6 +1435,8 @@ func m_kerze(b: M) -> void:
 func _buch(b: M, lage: Transform3D, dick: float, hoch: float, tief: float, c: Color, r: RandomNumberGenerator, art := 0, titel := "") -> void:
 	var before := b.place
 	b.place = before * lage
+	var start := b.points.size()
+	var platz := b.place
 	var gold := Color("#e8b430")
 	var d := 0.035
 	var paper := Color("#eadfc4")
@@ -1402,6 +1486,28 @@ func _buch(b: M, lage: Transform3D, dick: float, hoch: float, tief: float, c: Co
 	if r.randf() < 0.5:
 		_rohr(b, [Vector3(0, hoch - 0.05, -tief * 0.3), Vector3(0.01, hoch + 0.0, tief * 0.1), Vector3(0.0, hoch * 0.93, tief * 0.5 - 0.02), Vector3(0.02, hoch * 0.8, tief * 0.5 - 0.02)], [0.018], Color("#d63a44"), STRICK, 0.0, 5, 2, 0.2, Callable(), Vector3.RIGHT)
 	b.place = before
+	_nur_nah(b, start)
+	_nur_fern(b, func(g: M) -> void:
+		g.place = platz
+		var x := dick * 0.5
+		var z0 := -tief * 0.5 + 0.085
+		var z1 := tief * 0.5
+		_paar(func(t: float) -> void:
+			_flaeche(g, [Vector3(t * x, 0, z0), Vector3(t * x, hoch, z0), Vector3(t * x, hoch, z1), Vector3(t * x, 0, z1)], c, skin, 0.15, Vector3(t, 0, 0))
+			var y := hoch * (0.5 + 0.5 * t)
+			_flaeche(g, [Vector3(-x, y, z0), Vector3(x, y, z0), Vector3(x, y, z1), Vector3(-x, y, z1)], paper, GLATT, 0.0, Vector3(0, t, 0))
+			_flaeche(g, [Vector3(-x, y, z0), Vector3(-x * 0.6, y, z0 - 0.07), Vector3(x * 0.6, y, z0 - 0.07), Vector3(x, y, z0)], c.darkened(0.3), skin, 0.0, Vector3(0, t, 0)))
+		_flaeche(g, [Vector3(-x, 0, z1), Vector3(x, 0, z1), Vector3(x, hoch, z1), Vector3(-x, hoch, z1)], paper, GLATT, 0.0, Vector3.BACK)
+		var kante := [Vector3(-x, 0, z0), Vector3(-x * 0.6, 0, z0 - 0.07), Vector3(x * 0.6, 0, z0 - 0.07), Vector3(x, 0, z0)]
+		for k in 3:
+			var e: Vector3 = kante[k]
+			var f: Vector3 = kante[k + 1]
+			var out_: Vector3 = [Vector3(-1, 0, -1.3), Vector3.FORWARD, Vector3(1, 0, -1.3)][k]
+			_flaeche(g, [e, f, f + Vector3.UP * hoch, e + Vector3.UP * hoch], c.darkened(0.1), skin, 0.2, out_)
+			for t: float in [0.24, 0.76]:
+				var up := out_.normalized() * 0.008 + Vector3.UP * hoch * t
+				_flaeche(g, [e + up - Vector3.UP * 0.03, f + up - Vector3.UP * 0.03, f + up + Vector3.UP * 0.03, e + up + Vector3.UP * 0.03], gold, LACK, 0.6, out_)
+		g.place = Transform3D.IDENTITY)
 
 
 func m_buecherreihe(b: M) -> void:
@@ -1421,16 +1527,18 @@ func m_buchstapel(b: M) -> void:
 	var stack := [[0.0, 0.41, 2.1, 1.66, "#96302f", -0.08, 0.0, "HELDEN"], [0.42, 0.32, 2.0, 1.7, "#28588f", -0.05, 0.03, ""], [0.75, 0.48, 2.16, 1.8, "#357d49", 0.06, -0.03, "DRACHEN"], [1.24, 0.3, 1.6, 1.32, "#cc922f", 0.02, 0.05, ""], [1.55, 0.35, 1.88, 1.66, "#7448a4", -0.08, -0.04, "STERNE"]]
 	for i in stack.size():
 		var q: Array = stack[i]
-		# Buch-Achsen: Dicke x -> oben, Rücken -z -> nach vorn, Höhe y -> längs x
-		var basis := Basis(Vector3.UP, q[6]) * Basis(Vector3.UP, Vector3.LEFT, Vector3.BACK)
-		_buch(b, Transform3D(basis, Vector3(q[5] + q[2] * 0.5, q[0] + q[1] * 0.5, 0.0)), q[1], q[2], q[3], Color(q[4]), r, i, q[7])
+		# Buch-Achsen: Dicke x -> oben, Rücken -z -> nach vorn, Höhe y -> nach rechts (+x)
+		var basis := Basis(Vector3.UP, q[6]) * Basis(Vector3.DOWN, Vector3.RIGHT, Vector3.BACK)
+		_buch(b, Transform3D(basis, Vector3(q[5] - q[2] * 0.5, q[0] + q[1] * 0.5, 0.0)), q[1], q[2], q[3], Color(q[4]), r, i, q[7])
 	# Eines lehnt rechts am Stapel
 	_buch(b, Transform3D(Basis(Vector3.BACK, 0.19), Vector3(1.385, 0.045, 0.2)), 0.34, 1.47, 1.78, Color("#6b42a0"), r, 3)
-	# Brille und Feder obenauf
+	# Brille obenauf
+	var start := b.points.size()
 	for x: float in [-0.35, 0.0]:
 		_ring(b, Vector3(x, 1.925, -0.3), 0.13, 0.014, Vector3(0, 1, 0.05), Color("#3a2a22"), LACK, 0.6, 18, Vector3.ONE, Callable(), 5)
 	_stab(b, Vector3(-0.22, 1.93, -0.3), Vector3(-0.13, 1.93, -0.3), 0.012, 0.012, Color("#3a2a22"), LACK, 0.6, 6)
 	_paar(func(s: float) -> void: _stab(b, Vector3(-0.175 + s * 0.305, 1.925, -0.3), Vector3(-0.175 + s * 0.33, 1.915, 0.15), 0.011, 0.009, Color("#3a2a22"), LACK, 0.6, 6))
+	_nur_nah(b, start)
 
 
 func m_buntstifte(b: M) -> void:
@@ -1481,5 +1589,550 @@ func m_buntstifte(b: M) -> void:
 			for y: float in [cut - 0.6, cut - 0.66]:
 				_strich(b, p.lerp(s, 0.12) + Vector3.UP * y + out * 0.0015, p.lerp(s, 0.88) + Vector3.UP * y + out * 0.0015, 0.024, out, Color("#eec032"), 0.8)
 		b.place = before
+
+
+# --- Wüste, Baustelle, Brücke ---
+
+func m_wegweiser(b: M) -> void:
+	var r := _wuerfel(12)
+	var wood := Color("#c48a50")
+	# Pfosten mit Rissen und Seil
+	_dreh(b, Transform3D.IDENTITY, _hoch([[0.105, -0.05], [0.09, 0.3], [0.082, 0.9], [0.086, 1.6], [0.078, 2.2], [0.074, 2.5], [0.05, 2.52], [0, 2.52]]), 11, Color("#5d3a22"), HOLZ, 0.0, func(u: float, p: Vector2) -> Color: return Color("#5d3a22").darkened(0.2 * absf(sin(u * TAU * 2.5 + p.y))).lightened(0.12 * smoothstep(1.0, 2.5, p.y)))
+	for i in 5:
+		_ring(b, Vector3(0, 0.93 + i * 0.026, 0), 0.087, 0.014, Vector3(0.12 * (1 if i % 2 else -1), 1, 0), Color("#c9ab72").darkened(0.12 * (i % 2)), STRICK, 0.0, 12, Vector3.ONE, Callable(), 4)
+	_rohr(b, [Vector3(0.05, 0.95, -0.09), Vector3(0.1, 0.87, -0.12), Vector3(0.07, 0.76, -0.11), Vector3(0.1, 0.68, -0.1)], [0.013, 0.012, 0.011, 0.016], Color("#c9ab72"), STRICK, 0.0, 5, 3)
+	# Drei Pfeilbretter mit ausgesplitterten Enden
+	for q: Array in [[0.2, 2.14, 1.0, "FORT", 0.05], [-0.2, 1.71, -1.0, "MINE", -0.06], [0.2, 1.32, 1.0, "ZIEL", -0.03]]:
+		var x: float = q[2]
+		var form := _hoch([[0.75, 0.0], [0.52, 0.215], [0.46, 0.2], [0.1, 0.215], [-0.3, 0.205], [-0.66, 0.215], [-0.69, 0.13], [-0.74, 0.1], [-0.68, 0.04], [-0.75, -0.03], [-0.7, -0.09], [-0.745, -0.15], [-0.7, -0.21], [-0.2, -0.205], [0.12, -0.215], [0.46, -0.2], [0.52, -0.215]])
+		var before := b.place
+		b.place = before * Transform3D(Basis.from_euler(Vector3(0.0, 0.05 * x, q[4])), Vector3(q[0], q[1], -0.115))
+		var start := b.points.size()
+		var tone := wood.lightened(r.randf() * 0.12).darkened(r.randf() * 0.15)
+		_platte(b, Transform3D.IDENTITY, form.map(func(p: Vector2) -> Vector2: return Vector2(p.x * x, p.y)), 0.075, tone, HOLZ, 0.0, 0.018, tone.darkened(0.35), func(p: Vector2) -> Color: return tone.darkened(0.25 * smoothstep(0.45, 0.75, absf(p.x))))
+		_maser(b, start, 0.25)
+		# Risse und Astlöcher
+		for c: Array in [[-0.74, 0.03, -0.38, 0.05], [-0.72, -0.1, -0.5, -0.085], [0.3, 0.15, 0.56, 0.13], [0.1, -0.16, 0.42, -0.15], [-0.4, 0.17, -0.1, 0.165]]:
+			_strich(b, Vector3(c[0] * x, c[1], -0.039), Vector3(c[2] * x, c[3], -0.039), 0.009, Vector3.FORWARD, Color("#5a3a20"))
+		_niete(b, Vector3(0.36 * x, -0.12, -0.036), Vector3.FORWARD, 0.022, Color("#6d4526"), 7, 0.0)
+		# Eingebrannte Schrift und Pfeil
+		_schrift(b, q[3], Vector3(-0.08 * x, 0, -0.0405), 0.21, Vector3.LEFT, Vector3.UP, Color("#3f2412"), 0.0, 0.2, HOLZ)
+		for t: float in [-1.0, 1.0]:
+			_strich(b, Vector3(0.62 * x, 0, -0.0405), Vector3(0.5 * x, 0.1 * t, -0.0405), 0.035, Vector3.FORWARD, Color("#b3352a"))
+		b.place = before
+		for t: float in [-1.0, 1.0]:
+			_niete(b, Vector3(t * 0.035, q[1] + t * 0.13, -0.155), Vector3.FORWARD, 0.02, Color("#5b5f6c"), 7, 0.5)
+	# Hut auf der Spitze: geschwungene Krempe, eingedrückte Krone, Band
+	var hut := Color("#8d5a34")
+	for side: float in [-1.0, 1.0]:
+		b.inside = side < 0.0
+		b.grid(4, 28, func(u: float, v: float) -> Vector3:
+			var a := TAU * u
+			var rad := lerpf(0.12, 0.26, v)
+			return Vector3(cos(a) * rad, 2.53 + 0.07 * v * v * pow(absf(cos(a)), 2.0) - 0.015 * v * pow(absf(sin(a)), 2.0) + side * 0.006, sin(a) * rad), hut, LEDER, 0.05, func(_u: float, v: float) -> Color: return hut.darkened(0.2 * smoothstep(0.7, 1.0, v)))
+	b.inside = false
+	b.grid(8, 24, func(u: float, v: float) -> Vector3:
+		var a := TAU * u
+		var rad := 0.135 * pow(cos(v * PI / 2.0), 0.45) * lerpf(1.0, 0.92, v)
+		var dent := 0.05 * exp(-pow(sin(a) * rad / 0.05, 2.0)) * smoothstep(0.55, 1.0, v)
+		return Vector3(cos(a) * rad, 2.53 + 0.235 * sin(v * PI / 2.0) - dent, sin(a) * rad), hut, LEDER, 0.05)
+	_dreh(b, Transform3D(Basis.IDENTITY, Vector3(0, 2.545, 0)), _hoch([[0.137, 0], [0.142, 0.01], [0.141, 0.035], [0.134, 0.045]]), 20, Color("#3f2618"), LEDER, 0.2)
+	_niete(b, Vector3(0, 2.567, -0.138), Vector3.FORWARD, 0.024, MESSING, 6)
+	# Steine und Grasbüschel am Fuß
+	for q: Array in [[0.2, 0.06, 0.12, 0.29, 3], [-0.16, -0.02, 0.1, 0.17, 5], [0.06, -0.04, -0.13, 0.13, 8], [-0.1, -0.06, -0.1, 0.1, 11]]:
+		b.blob(Vector3(q[0], q[1], q[2]), Vector3(q[3], q[3] * 0.85, q[3]), Color("#b86a3a"), FELS, 0.0, 0.42, q[4], 0.75 if q[3] > 0.2 else 0.5, func(_u: float, v: float) -> Color: return Color("#a05528").lerp(Color("#d08a55"), v))
+	_bueschel(b, Vector3(-0.2, -0.03, -0.06), Vector3.UP, 9, 0.26, 0.012, 0.16, Color("#b9a455"), 3, LAUB, 0.35)
+
+
+func m_paletten(b: M) -> void:
+	var r := _wuerfel(21)
+	var wood := Color("#a87045")
+	for i in 5:
+		var before := b.place
+		b.place = before * Transform3D(Basis(Vector3.UP, [0.02, -0.03, 0.035, -0.015, 0.01][i]), Vector3([0.0, 0.02, -0.03, 0.015, 0.0][i], i * 0.162, 0))
+		for x: float in [-0.56, 0.0, 0.56]:
+			_brett(b, Vector3(x, 0.05, 0), Vector3(0.1, 0.1, 1.1), wood.darkened(0.2), r, Vector3.ZERO, 0.008, 0.006)
+		for k in 5:
+			_brett(b, Vector3(0, 0.124, -0.49 + k * 0.245), Vector3(1.29 + r.randf_range(-0.02, 0.02), 0.042, 0.17), wood, r, Vector3.ZERO, 0.007, 0.006)
+		if i == 4 or i == 2:
+			for x: float in [-0.56, 0.0, 0.56]:
+				for t: float in [-0.04, 0.04]:
+					_niete(b, Vector3(x + t * 0.5, 0.146, -0.49 + t), Vector3.UP, 0.01, Color("#6a6f7c"), 5, 0.4)
+		if i % 2 == 0:
+			_schrift(b, "KL 07", Vector3(0.0, 0.05, -0.5525), 0.05, Vector3.LEFT, Vector3.UP, Color("#3a2414"))
+		b.place = before
+	# Säcke im Verband, Nähte an den Enden, Aufdruck
+	var jute := Color("#d9c5a0")
+	for k in 8:
+		var x := -0.3 if k % 2 == 0 else 0.3
+		var z := -0.25 if (k / 2) % 2 == 0 else 0.25
+		var y := 0.945 if k < 4 else 1.235
+		var before := b.place
+		b.place = before * Transform3D(Basis.from_euler(Vector3(r.randf_range(-0.03, 0.03), r.randf_range(-0.07, 0.07), r.randf_range(-0.04, 0.04))), Vector3(x + r.randf_range(-0.015, 0.015), y, z))
+		var tone := jute.darkened(r.randf() * 0.14)
+		b.grid(9, 16, func(u: float, v: float) -> Vector3:
+			# längs x, Querschnitt ein Kissen, die Enden laufen in eine flache Naht aus
+			var t := v * 2.0 - 1.0
+			var a := TAU * (u + 0.03)
+			var full := pow(maxf(0.0, 1.0 - pow(absf(t), 3.4)), 0.5)
+			var bulge := 1.0 + 0.05 * sin(t * 7.0 + a * 2.0 + k)
+			return Vector3(t * 0.265, signf(sin(a)) * pow(absf(sin(a)), 0.7) * maxf(0.15 * full * bulge, 0.008), signf(cos(a)) * pow(absf(cos(a)), 0.6) * lerpf(0.185, 0.225, full)), tone, SAND, 0.0, func(_u: float, v: float) -> Color: return tone.darkened(0.25 * smoothstep(0.78, 1.0, absf(v * 2.0 - 1.0))))
+		_paar(func(s: float) -> void:
+			_block(b, Vector3(s * 0.262, 0, 0), Vector3(0.03, 0.018, 0.37), tone.darkened(0.15), STRICK, 0.0, 0.005)
+			for i in 6:
+				_strich(b, Vector3(s * 0.25, 0.0105, -0.15 + i * 0.06), Vector3(s * 0.272, 0.0105, -0.13 + i * 0.06), 0.008, Vector3.UP, Color("#7b4a2a")))
+		if z < 0.0:
+			for q: Array in [[0.1, 0.05], [-0.1, 0.05]]:
+				_strich(b, Vector3(0.13, q[0] * 0.55, -0.232), Vector3(-0.13, q[0] * 0.55, -0.232), 0.013, Vector3.FORWARD, Color("#3a6aa8"))
+			_schrift(b, "ZEMENT" if k < 4 else "SAND", Vector3(0, 0, -0.2335), 0.062, Vector3.LEFT, Vector3.UP, Color("#a83a2c"))
+		b.place = before
+	# Kiste mit Rahmen, Diagonalen, Griffen und Stempel
+	var before := b.place
+	b.place = before * Transform3D(Basis.IDENTITY, Vector3(1.305, 0, 0.1))
+	_block(b, Vector3(0, 0.25, 0), Vector3(0.63, 0.44, 0.43), Color("#5e3d24"), HOLZ, 0.0, 0.01)
+	for i in 4:
+		for s: float in [-1.0, 1.0]:
+			_brett(b, Vector3(0, 0.085 + i * 0.112, s * 0.222), Vector3(0.64, 0.104, 0.022), Color("#b58654"), r, Vector3.ZERO, 0.006, 0.004)
+			_brett(b, Vector3(s * 0.322, 0.085 + i * 0.112, 0), Vector3(0.022, 0.104, 0.44), Color("#b58654"), r, Vector3.ZERO, 0.006, 0.004)
+		_brett(b, Vector3(0, 0.472, -0.168 + i * 0.112), Vector3(0.66, 0.024, 0.104), Color("#bd8f5c"), r, Vector3.ZERO, 0.006, 0.004)
+	for s: float in [-1.0, 1.0]:
+		for t: float in [-1.0, 1.0]:
+			_brett(b, Vector3(s * 0.305, 0.25, t * 0.24), Vector3(0.085, 0.49, 0.024), Color("#94653a"), r, Vector3.ZERO, 0.007, 0.0)
+			_niete(b, Vector3(s * 0.305, 0.06 if s * t > 0.0 else 0.44, t * 0.252), Vector3(0, 0, t), 0.012, Color("#6a6f7c"), 5, 0.4)
+		_brett(b, Vector3(0, 0.25 + s * 0.21, -0.24), Vector3(0.53, 0.07, 0.022), Color("#94653a"), r, Vector3.ZERO, 0.006, 0.0)
+	_brett(b, Vector3(0, 0.25, -0.238), Vector3(0.6, 0.065, 0.02), Color("#94653a"), r, Vector3(0, 0, 0.58), 0.006, 0.0)
+	for z: float in [-0.12, 0.12]:
+		_block(b, Vector3(0, 0.487, z), Vector3(0.67, 0.008, 0.05), Color("#e2ddd0"), LACK, 0.4, 0.002)
+		_block(b, Vector3(0.337, 0.25, z), Vector3(0.008, 0.48, 0.05), Color("#e2ddd0"), LACK, 0.4, 0.002)
+	b.place = before
+
+
+func m_sauerstofftanks(b: M) -> void:
+	# Riffelblech mit Rand, Ecken und Warnstreifen
+	var plate := Color("#6a7088")
+	var start := b.points.size()
+	_block(b, Vector3(0, 0.045, 0.32), Vector3(1.88, 0.09, 1.62), plate, LACK, 0.3, 0.02)
+	for i in 14:
+		for k in 5:
+			var at := Vector3(-0.82 + i * 0.126, 0.0915, -0.36 + k * 0.34)
+			var way := Vector3(0.03, 0, 0.03 if (i + k) % 2 else -0.03)
+			_strich(b, at - way, at + way, 0.018, Vector3.UP, plate.lightened(0.3), 0.4)
+	_paar(func(s: float) -> void:
+		_block(b, Vector3(0, 0.095, 0.32 + s * 0.785), Vector3(1.86, 0.05, 0.05), plate.darkened(0.25), LACK, 0.4, 0.012)
+		_block(b, Vector3(s * 0.915, 0.095, 0.32), Vector3(0.05, 0.05, 1.6), plate.darkened(0.25), LACK, 0.4, 0.012)
+		for z: float in [-0.42, 1.06]:
+			_niete(b, Vector3(s * 0.84, 0.09, z), Vector3.UP, 0.035, STAHL, 6))
+	_nur_nah(b, start)
+	_nur_fern(b, func(g: M) -> void: _quader(g, Vector3(0, 0.05, 0.32), Vector3(1.88, 0.1, 1.62), plate, LACK, 0.3))
+	start = b.points.size()
+	for i in 12:
+		var x := 0.84 - i * 0.15
+		_flaeche(b, [Vector3(x, 0.012, -0.4915), Vector3(x - 0.075, 0.012, -0.4915), Vector3(x - 0.125, 0.076, -0.4915), Vector3(x - 0.05, 0.076, -0.4915)], Color("#ffc62a"), LACK, 0.3, Vector3.FORWARD)
+	_nur_nah(b, start)
+	var tanks := [[Vector3(-0.45, 0, 0.0), Color("#3790e4"), "O2"], [Vector3(0.4, 0, 0.15), Color("#e0702c"), "H2"], [Vector3(0, 0, 0.75), Color("#3790e4"), "O2"]]
+	for q: Array in tanks:
+		var at: Vector3 = q[0]
+		var c: Color = q[1]
+		var before := b.place
+		b.place = before * Transform3D(Basis.IDENTITY, at)
+		start = b.points.size()
+		_dreh(b, Transform3D.IDENTITY, _hoch([[0.3, 0.09], [0.33, 0.1], [0.33, 0.16], [0.3, 0.17], [0.34, 0.22], [0.358, 0.3], [0.36, 0.4], [0.36, 1.2], [0.363, 1.205], [0.363, 1.3], [0.36, 1.305], [0.36, 1.4], [0.345, 1.52], [0.3, 1.63], [0.22, 1.72], [0.12, 1.775], [0.1, 1.79]]), 24, c, LACK, 0.75,
+			func(_u: float, p: Vector2) -> Color: return Color("#454a5e") if p.y < 0.2 else (Color("#f4f4f0") if p.y > 1.202 and p.y < 1.303 else c.darkened(0.25 * smoothstep(0.7, 0.2, p.y))))
+		# Spannband mit Schloss
+		_dreh(b, Transform3D(Basis.IDENTITY, Vector3(0, 0.7, 0)), _hoch([[0.362, -0.05], [0.385, -0.045], [0.385, 0.045], [0.362, 0.05]]), 24, Color("#dfe2ec"), LACK, 0.6)
+		_block(b, Vector3(0, 0.7, -0.4), Vector3(0.13, 0.13, 0.035), STAHL, LACK, 0.7, 0.012)
+		_niete(b, Vector3(0, 0.7, -0.417), Vector3.FORWARD, 0.03, Color("#d23a3a"), 6)
+		_nur_nah(b, start)
+		_nur_fern(b, func(g: M) -> void:
+			var lay := Transform3D(Basis.IDENTITY, at)
+			_dreh(g, lay, _hoch([[0.33, 0.09], [0.36, 0.3], [0.36, 1.42], [0.29, 1.65], [0.1, 1.79]]), 9, c, LACK, 0.75, func(_u: float, p: Vector2) -> Color: return c.darkened(0.3 * float(p.y < 0.2)))
+			_dreh(g, lay, _hoch([[0.368, 1.2], [0.368, 1.3]]), 9, Color("#f4f4f0"), LACK, 0.6)
+			_dreh(g, lay, _hoch([[0.385, 0.65], [0.385, 0.75]]), 9, Color("#dfe2ec"), LACK, 0.6))
+		# Aufschrift und Raute
+		_schrift(b, q[2], Vector3(0, 1.0, -0.3635), 0.2, Vector3.LEFT, Vector3.UP, Color("#fdfdf8"), 0.3, 0.19)
+		_flaeche(b, [Vector3(0, 0.36, -0.3625), Vector3(0.09, 0.45, -0.3625), Vector3(0, 0.54, -0.3625), Vector3(-0.09, 0.45, -0.3625)], Color("#ffd23a"), LACK, 0.4, Vector3.FORWARD)
+		_strich(b, Vector3(0, 0.43, -0.364), Vector3(0, 0.49, -0.364), 0.02, Vector3.FORWARD, Color("#1b1c24"))
+		_strich(b, Vector3(0, 0.4, -0.364), Vector3(0, 0.405, -0.364), 0.02, Vector3.FORWARD, Color("#1b1c24"))
+		# Ventil mit Handrad und Druckanzeige
+		_dreh(b, Transform3D(Basis.IDENTITY, Vector3(0, 1.77, 0)), _hoch([[0.1, 0], [0.1, 0.03], [0.065, 0.045], [0.065, 0.13], [0.085, 0.14], [0.085, 0.17], [0.04, 0.18], [0.03, 0.2], [0, 0.2]]), 12, MESSING, LACK, 0.7)
+		_stab(b, Vector3(0, 1.86, 0), Vector3(0, 1.86, -0.13), 0.032, 0.028, MESSING, LACK, 0.7, 8)
+		_dreh(b, _richt(Vector3(0, 1.86, -0.12), Vector3.FORWARD), _hoch([[0.075, 0], [0.08, 0.01], [0.08, 0.035], [0.066, 0.04], [0.064, 0.034], [0, 0.034]]), 14, STAHL, LACK, 0.6, func(_u: float, p: Vector2) -> Color: return Color("#fbfbf6") if p.x < 0.065 and p.y > 0.03 else STAHL)
+		_strich(b, Vector3(0, 1.86, -0.1555), Vector3(-0.035, 1.895, -0.1555), 0.01, Vector3.FORWARD, Color("#d8262e"))
+		_ring(b, Vector3(0.0, 1.9, 0.115), 0.06, 0.014, Vector3.BACK, Color("#c93038"), LACK, 0.5, 14, Vector3.ONE, Callable(), 5)
+		_stab(b, Vector3(0, 1.88, 0.03), Vector3(0, 1.9, 0.12), 0.018, 0.018, STAHL, LACK, 0.6, 6)
+		b.place = before
+	# Schläuche mit Kupplungen
+	for q: Array in [[tanks[0][0], tanks[1][0], 2.1], [tanks[1][0], tanks[2][0], 2.02]]:
+		var a: Vector3 = q[0] + Vector3(0, 1.94, 0)
+		var c: Vector3 = q[1] + Vector3(0, 1.94, 0)
+		_rohr(b, [a, a + Vector3(0, 0.08, 0) + (c - a) * 0.12, a.lerp(c, 0.5) + Vector3(0, q[2] - 1.97, 0), c + Vector3(0, 0.08, 0) - (c - a) * 0.12, c], [0.034], Color("#22242f"), GLATT, 0.25, 8, 5)
+		for e: Vector3 in [a, c]:
+			_dreh(b, Transform3D(Basis.IDENTITY, e - Vector3(0, 0.02, 0)), _hoch([[0.045, 0], [0.05, 0.01], [0.05, 0.05], [0.04, 0.06]]), 8, STAHL, LACK, 0.7)
+
+
+func m_haengebruecke(b: M) -> void:
+	var r := _wuerfel(17)
+	var dark := Color("#5e3f2b")
+	var plank := Color("#8f6340")
+	var rope := Color("#b2966c")
+	var hang := func(x: float) -> float: return 3.19 + 0.033 * x * x
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			var at := Vector3(sx * 5.0, 0, sz * 0.8)
+			_dreh(b, Transform3D(Basis.IDENTITY, at), _hoch([[0.215, -0.13], [0.2, 0.2], [0.185, 1.5], [0.19, 3.0], [0.175, 4.6], [0.17, 5.35], [0.14, 5.4], [0, 5.42]]), 10, dark, HOLZ, 0.0, func(u: float, p: Vector2) -> Color: return dark.darkened(0.22 * absf(sin(u * TAU * 2.5 + p.y * 0.8))).lerp(Color("#5c6a3a"), 0.4 * smoothstep(0.7, 0.0, p.y)))
+			_dreh(b, Transform3D(Basis.IDENTITY, at + Vector3(0, 5.36, 0)), _hoch([[0.2, 0], [0.22, 0.03], [0.21, 0.07], [0.0, 0.17]]), 8, Color("#7b5638"), HOLZ, 0.0)
+			# Seilwicklungen an den Befestigungen
+			for y: float in [4.02, 5.02]:
+				for i in 4:
+					_ring(b, at + Vector3(0, y - 0.09 + i * 0.055, 0), 0.19, 0.03, Vector3(0.06 * (1 if i % 2 else -1), 1, 0), rope.darkened(0.12 * (i % 2)), STRICK, 0.0, 10, Vector3.ONE, Callable(), 4)
+			# Kopfband unter der Bühne
+			_stab(b, at + Vector3(sx * 0.12, 2.9, 0), at + Vector3(sx * 0.95, 3.88, 0), 0.075, 0.075, dark.lightened(0.08), HOLZ, 0.0, 6, false)
+		# Bühne: Balken und Bohlen
+		for z: float in [-0.75, 0.75]:
+			_brett(b, Vector3(sx * 5.4, 3.93, z), Vector3(1.78, 0.13, 0.14), dark, r, Vector3.ZERO, 0.02, 0.0)
+		for i in 7:
+			_brett(b, Vector3(sx * (4.63 + i * 0.257), 4.045, 0), Vector3(0.235, 0.085, 2.15 + r.randf_range(-0.05, 0.03)), Color("#a5713f"), r, Vector3.ZERO, 0.016, 0.008)
+		# Schräge Bretterwand als Aufgang mit Wangen und Leisten
+		var low := Vector3(sx * 5.92, 0.02, 0)
+		var top := Vector3(sx * 6.46, 3.97, 0)
+		var turn := Vector3(0, 0, -sx * atan2(0.54, 3.95))
+		for z: float in [-0.68, 0.68]:
+			_brett(b, (low + top) * 0.5 + Vector3(-sx * 0.05, 0, z), Vector3(0.09, 3.98, 0.12), dark, r, turn, 0.014, 0.0)
+		for i in 12:
+			_brett(b, low.lerp(top, (i + 0.5) / 12.0), Vector3(0.055, 0.29, 1.58 + r.randf_range(-0.05, 0.03)), plank, r, turn, 0.012, 0.014)
+	_nur_fern(b, func(g: M) -> void:
+		for sx: float in [-1.0, 1.0]:
+			for sz: float in [-0.8, 0.8]:
+				_stab(g, Vector3(sx * 5.0, -0.13, sz), Vector3(sx * 5.0, 5.5, sz), 0.2, 0.17, dark, HOLZ, 0.0, 4, false)
+			_quader(g, Vector3(sx * 5.4, 4.02, 0), Vector3(1.8, 0.16, 2.15), Color("#a5713f"), HOLZ)
+			_flaeche(g, [Vector3(sx * 5.9, 0, -0.78), Vector3(sx * 5.9, 0, 0.78), Vector3(sx * 6.46, 3.97, 0.78), Vector3(sx * 6.46, 3.97, -0.78)], plank, HOLZ, 0.0, Vector3(sx, -0.1, 0))
+			_flaeche(g, [Vector3(sx * 5.86, 0, -0.78), Vector3(sx * 5.86, 0, 0.78), Vector3(sx * 6.42, 3.97, 0.78), Vector3(sx * 6.42, 3.97, -0.78)], plank.darkened(0.2), HOLZ, 0.0, Vector3(-sx, 0.1, 0))
+		for i in 8:
+			var a := -4.8 + i * 1.2
+			var c := a + 1.2
+			for t: float in [-1.0, 1.0]:
+				var y := 0.04 * t + 0.04
+				_flaeche(g, [Vector3(a, float(hang.call(a)) + y, -0.72), Vector3(a, float(hang.call(a)) + y, 0.72), Vector3(c, float(hang.call(c)) + y, 0.72), Vector3(c, float(hang.call(c)) + y, -0.72)], plank.darkened(0.12 * (i % 2)), HOLZ, 0.0, Vector3(0, t, 0))
+			for sz: float in [-0.74, 0.74]:
+				for up: float in [0.0, 1.0]:
+					_stab(g, Vector3(a, float(hang.call(a)) + up, sz), Vector3(c, float(hang.call(c)) + up, sz), 0.045, 0.045, rope, STRICK, 0.0, 3, false)
+				_stab(g, Vector3(a + 0.6, float(hang.call(a + 0.6)), sz), Vector3(a + 0.6, float(hang.call(a + 0.6)) + 1.0, sz), 0.02, 0.02, rope, STRICK, 0.0, 3, false))
+	# Laufbohlen, auf den Seilen gebunden
+	for i in 23:
+		var x := (i - 11) * 0.427
+		var y: float = hang.call(x)
+		_brett(b, Vector3(x, y + 0.045, r.randf_range(-0.02, 0.02)), Vector3(0.345, 0.07, 1.42 + r.randf_range(-0.07, 0.03)), plank, r, Vector3(0, 0, atan(0.066 * x)), 0.013, 0.02)
+	# Vier Tragseile, unten und als Handlauf, mit Hängern
+	for sz: float in [-1.0, 1.0]:
+		for up: float in [0.0, 1.0]:
+			var way: Array = []
+			for i in 9:
+				var x := -5.0 + i * 1.25
+				way.append(Vector3(x, float(hang.call(x)) + up - 0.01, sz * 0.74))
+			var start := b.points.size()
+			_rohr(b, way, [0.042], rope, STRICK, 0.0, 6, 3, 1.0, func(u: float, v: float) -> Color: return rope.darkened(0.22 * float(int(u * 6.0 + v * 48.0) % 3 == 0)))
+			_nur_nah(b, start)
+		for i in 12:
+			var x := (i - 5.5) * 0.854
+			var y: float = hang.call(x)
+			_stab(b, Vector3(x, y, sz * 0.74), Vector3(x, y + 1.0, sz * 0.74), 0.017, 0.017, rope.darkened(0.08), STRICK, 0.0, 4, false)
+			_perle(b, Vector3(x, y + 1.0, sz * 0.74), 0.06, rope.darkened(0.1), STRICK, 0.0, 3, 6)
+			_perle(b, Vector3(x, y - 0.01, sz * 0.74), 0.06, rope.darkened(0.1), STRICK, 0.0, 3, 6)
+
+
+# --- Süßes ---
+
+func m_zuckerstange(b: M) -> void:
+	# Stange: das Gitter dreht sich mit den Streifen, so bleiben ihre Kanten scharf
+	var weg := func(t: float) -> Array:   # Ort und Richtung, t in Metern
+		if t < 2.7:
+			return [Vector3(0, t, 0), Vector3.UP]
+		var a := (t - 2.7) / 0.5
+		if a < PI:
+			return [Vector3(0.5 - cos(a) * 0.5, 2.7 + sin(a) * 0.5, 0), Vector3(sin(a), cos(a), 0)]
+		return [Vector3(1.0, 2.7 - (t - 2.7 - PI * 0.5), 0), Vector3.DOWN]
+	var ganz := 2.7 + PI * 0.5 + 0.22
+	var red := Color("#d8283a")
+	var white := Color("#fbf4f2")
+	var schritte := [0.0, 0.012, 0.09, 0.17, 0.182, 0.225, 0.231, 0.262, 0.268, 0.5]
+	var spalten: Array = schritte + schritte.slice(1).map(func(x: float) -> float: return x + 0.5)
+	var cols := spalten.size() - 1
+	var rows := 66
+	var start := b.points.size()
+	b.grid(rows, cols, func(u: float, v: float) -> Vector3:
+		var row := roundi(v * rows)
+		var t := ganz * clampf((row - 2.0) / (rows - 4.0), 0.0, 1.0)
+		var r := 0.165 * (0.0 if row in [0, rows] else (0.8 if row in [1, rows - 1] else 1.0))
+		var q: Array = weg.call(t + (0.03 if row >= rows - 1 else (-0.03 if row <= 1 else 0.0)))
+		var way: Vector3 = q[1]
+		var side := Vector3(way.y, -way.x, 0)
+		var s: float = spalten[roundi(u * cols)]
+		var a := TAU * s + t * 4.6
+		r *= 1.0 + 0.035 * sin(fposmod(s, 0.5) * TAU * 2.0 - 0.6)
+		return q[0] + (side * cos(a) + Vector3.BACK * sin(a)) * r, white, LACK, 0.75, func(u: float, _v: float) -> Color:
+			var s := fposmod(spalten[roundi(u * cols)], 0.5)
+			return red if s > 0.006 and s < 0.175 else (red.lightened(0.1) if s > 0.227 and s < 0.265 else white))
+	_nur_nah(b, start)
+	_nur_fern(b, func(g: M) -> void:
+		var grob := [0.0, 0.02, 0.21, 0.23, 0.5, 0.52, 0.71, 0.73, 1.0]
+		g.grid(17, 8, func(u: float, v: float) -> Vector3:
+			var q: Array = weg.call(ganz * v)
+			var way: Vector3 = q[1]
+			var a := TAU * float(grob[roundi(u * 8.0)]) + ganz * v * 4.6
+			return q[0] + (Vector3(way.y, -way.x, 0) * cos(a) + Vector3.BACK * sin(a)) * 0.165, white, LACK, 0.75, func(u: float, _v: float) -> Color: return red if roundi(u * 8.0) % 4 in [1, 2] else white))
+	# Schneehaufen mit Geleefrüchten
+	var k := Koerper.new(GLATT)
+	k.grain = 0.0
+	var snow := Color("#eef3fb")
+	k.ball(Vector3(0, -0.02, 0), Vector3(0.56, 0.13, 0.56), snow, 0.05)
+	k.ball(Vector3(0.05, 0.07, 0.03), Vector3(0.33, 0.13, 0.3), snow, 0.08)
+	k.ball(Vector3(-0.28, 0.02, -0.18), Vector3(0.2, 0.12, 0.18), snow, 0.08)
+	k.ball(Vector3(0.3, 0.0, 0.25), Vector3(0.2, 0.12, 0.2), snow, 0.08)
+	k.relief = func(p: Vector3, _n: Vector3) -> float: return 0.008 * sin(p.x * 19.0) * sin(p.z * 23.0)
+	_haut(b, k, [], 0.03, 700)
+	# Schneekappe oben
+	var kappe := Koerper.new(GLATT)
+	kappe.grain = 0.0
+	kappe.limb([Vector3(0.12, 3.17, 0), Vector3(0.32, 3.31, 0), Vector3(0.55, 3.335, 0), Vector3(0.8, 3.25, 0)], [0.05, 0.085, 0.09, 0.05], snow, 0.03)
+	kappe.ball(Vector3(0.3, 3.22, -0.12), Vector3(0.07, 0.11, 0.06), snow, 0.04)
+	kappe.ball(Vector3(0.6, 3.24, 0.12), Vector3(0.07, 0.12, 0.06), snow, 0.04)
+	kappe.relief = func(p: Vector3, _n: Vector3) -> float: return minf(0.0, 3.36 - p.y)
+	_haut(b, kappe, [], 0.022, 420)
+	for q: Array in [[Vector3(-0.3, 0.13, -0.33), Color("#48c25e")], [Vector3(0.26, 0.13, -0.32), Color("#ff9a2e")], [Vector3(-0.02, 0.12, -0.43), Color("#e0407a")]]:
+		_dreh(b, Transform3D(Basis.IDENTITY, q[0] - Vector3(0, 0.04, 0)), _hoch([[0.075, 0], [0.08, 0.02], [0.066, 0.075], [0.035, 0.105], [0, 0.112]]), 12, q[1], LACK, 0.5)
+	# Stechpalme: gezackte Blätter mit Mittelrippe, Beeren, Schleife
+	var leaf := Color("#2c8a46")
+	for q: Array in [[0.32, 1.0], [PI - 0.32, 1.0], [1.35, 0.72], [-0.55, 0.66], [PI + 0.55, 0.66]]:
+		var lay := Transform3D(Basis(Vector3.BACK, q[0]), Vector3(0, 1.5, -0.18))
+		var f: float = q[1]
+		var before := b.place
+		b.place = before * lay
+		for side: float in [-1.0, 1.0]:
+			b.inside = side > 0.0
+			b.grid(12, 4, func(u: float, v: float) -> Vector3:
+				var w := (0.115 * sin(PI * pow(v, 0.8)) + (0.045 if roundi(v * 12.0) % 3 == 1 else 0.0) * (1.0 - v * 0.5)) * f
+				var t := u * 2.0 - 1.0
+				return Vector3((0.06 + v * 0.44) * f, -t * w, -0.05 * sin(PI * v) + 0.035 * absf(t) + side * 0.004), leaf, LAUB, 0.35, func(u: float, v: float) -> Color: return leaf.lightened(0.22 * (1.0 - smoothstep(0.0, 0.5, absf(u * 2.0 - 1.0)))).darkened(0.12 * v))
+		b.inside = false
+		b.place = before
+	for at: Vector3 in [Vector3(-0.055, 1.53, -0.235), Vector3(0.06, 1.535, -0.235), Vector3(0.0, 1.44, -0.24)]:
+		_perle(b, at, 0.066, Color("#d42030"), LACK, 0.85, 7, 12)
+		_niete(b, at + Vector3(0.005, -0.01, -0.064), Vector3.FORWARD, 0.01, Color("#3a1010"), 5, 0.2)
+	_paar(func(x: float) -> void: _rohr(b, [Vector3(x * 0.02, 1.42, -0.2), Vector3(x * 0.07, 1.28, -0.22), Vector3(x * 0.1, 1.14, -0.19), Vector3(x * 0.17, 1.02, -0.2)], [0.03, 0.05, 0.05, 0.055], Color("#e8b430"), LACK, 0.4, 6, 3, 0.16, Callable(), Vector3.RIGHT))
+
+
+## Umriss einer Kastenbrotscheibe um die Mitte: Winkel -> Halbmesser, Breite rund 1.6, Höhe rund 1.6.
+func _brotrand(a: float) -> float:
+	var way := Vector2(cos(a), sin(a))
+	var best := 9.0
+	# unten ein Quader mit runden Ecken, oben zwei Wölbungen
+	var p := 7.0
+	best = pow(pow(absf(way.x) / 0.72, p) + pow(absf(way.y) / 0.76, p), -1.0 / p)
+	if way.y > 0.0:
+		var top := pow(pow(absf(way.x) / 0.87, 3.2) + pow(absf(way.y) / 0.83, 3.2), -1.0 / 3.2)
+		best = lerpf(best, top, smoothstep(0.12, 0.42, way.y))
+	return best
+
+
+func m_toast(b: M) -> void:
+	var n := FastNoiseLite.new()
+	n.frequency = 5.5
+	n.fractal_octaves = 2
+	var r := _wuerfel(5)
+	var scheibe := func(lage: Transform3D, seed_: float) -> void:
+		var before := b.place
+		b.place = before * lage
+		var d := 0.155
+		# [Anteil am Rand, Tiefe, Kruste]
+		var ringe := [[0.0, -1.0, 0.0], [0.2, -1.0, 0.0], [0.38, -1.0, 0.0], [0.54, -1.0, 0.0], [0.68, -1.0, 0.0], [0.79, -1.0, 0.0], [0.87, -0.98, 0.0], [0.905, -0.99, 0.75], [0.955, -0.98, 1.0], [0.99, -0.72, 1.0], [1.0, 0.0, 1.0], [0.99, 0.72, 1.0], [0.955, 0.98, 1.0], [0.9, 0.98, 0.6], [0.6, 1.0, 0.0], [0.3, 1.0, 0.0], [0.0, 1.0, 0.0]]
+		var rows := ringe.size() - 1
+		var start := b.points.size()
+		b.grid(rows, 48, func(u: float, v: float) -> Vector3:
+			var q: Array = ringe[roundi(v * rows)]
+			var a := -TAU * u
+			var far: float = _brotrand(a) * q[0]
+			var p := Vector2(cos(a), sin(a)) * far
+			var pore: float = 0.022 * minf(0.0, n.get_noise_3d(p.x * 1.6, p.y * 1.6, seed_) + 0.05) * 2.2 * (1.0 - q[2]) * float(q[1] < 0.0)
+			var crust: float = 0.008 * n.get_noise_3d(cos(a) * 1.5, sin(a) * 1.5, seed_ + q[1]) * q[2]
+			return Vector3(p.x * (1.0 + crust), p.y * (1.0 + crust), q[1] * (d + pore)), Color.WHITE, SAND, 0.0, func(u: float, v: float) -> Color:
+			var q: Array = ringe[roundi(v * rows)]
+			var a := -TAU * u
+			var p := Vector2(cos(a), sin(a)) * _brotrand(a) * float(q[0])
+			var toast := smoothstep(-0.25, 0.5, n.get_noise_3d(p.x * 0.5, p.y * 0.5, seed_ + 9.0)) * 0.5
+			var crumb := Color("#f3dfb2").lerp(Color("#d9a055"), toast + 0.3 * smoothstep(0.6, 0.9, q[0])).darkened(0.3 * smoothstep(-0.05, -0.4, n.get_noise_3d(p.x * 1.6, p.y * 1.6, seed_)))
+			if q[1] > 0.0:   # Rückseite: wenige Ringe, daher ruhige Farbe
+				crumb = Color("#eccf98").lerp(Color("#d6a25c"), smoothstep(0.5, 0.95, q[0]))
+			return crumb.lerp(Color("#b06a2a").lerp(Color("#8a4a1c"), 0.5 + 0.5 * n.get_noise_2d(a * 0.4, seed_)), q[2]))
+		_pol(b, start, 48, Vector3.FORWARD)
+		_pol(b, b.points.size() - 49, 48, Vector3.BACK)
+		# Poren als kleine dunkle Mulden
+		for i in 16:
+			var a := r.randf() * TAU
+			var far := _brotrand(a) * r.randf_range(0.2, 0.84)
+			var s := r.randf_range(0.012, 0.028)
+			_flaeche(b, range(6).map(func(k: int) -> Vector3: return Vector3(cos(a) * far + cos(TAU * k / 6.0) * s * 1.3, sin(a) * far + sin(TAU * k / 6.0) * s, -d - 0.0035)), Color("#c08a48"), SAND, 0.0, Vector3.FORWARD)
+		b.place = before
+	var front := Transform3D(Basis.from_euler(Vector3(0.16, 0.0, 0.0)).scaled_local(Vector3(1.09, 1.07, 1.1)), Vector3(-0.03, 0.8, -0.2))
+	scheibe.call(front, 1.0)
+	scheibe.call(Transform3D(Basis.from_euler(Vector3(0.2, -0.14, -0.05)).scaled_local(Vector3(1.05, 1.06, 1.1)), Vector3(0.44, 0.82, 0.38)), 7.0)
+	# Marmelade mit Nasen und Kernen, Butter schmilzt
+	var before := b.place
+	b.place = before * front
+	var jam := Color("#c4222f")
+	var k := Koerper.new(LACK, 0.85)
+	k.grain = 0.0
+	k.ball(Vector3(0.02, 0.1, -0.15), Vector3(0.5, 0.4, 0.05), jam, 0.05)
+	k.ball(Vector3(-0.3, 0.02, -0.15), Vector3(0.26, 0.3, 0.05), jam, 0.05)
+	k.ball(Vector3(0.36, 0.2, -0.15), Vector3(0.22, 0.24, 0.05), jam, 0.05)
+	for q: Array in [[-0.38, -0.15, -0.44, 0.075], [-0.12, -0.2, -0.33, 0.06], [0.14, -0.2, -0.62, 0.08], [0.4, 0.0, -0.36, 0.065]]:
+		k.limb([Vector3(q[0], q[1], -0.155), Vector3(q[0] + 0.01, q[2], -0.165)], [q[3], q[3] * 0.75], jam, 0.05, 3)
+		k.ball(Vector3(q[0] + 0.01, q[2], -0.175), Vector3(1, 1.15, 0.8) * q[3], jam, 0.02)
+	k.relief = func(p: Vector3, _n: Vector3) -> float: return 0.011 * sin(p.x * 17.0 + p.y * 6.0) * sin(p.y * 15.0)
+	k.tint = func(p: Vector3, _n: Vector3, c: Color) -> Color: return c.darkened(0.25 * smoothstep(-0.3, 0.3, sin(p.x * 11.0) * sin(p.y * 9.0)))
+	_haut(b, k, [], 0.026, 1300)
+	for i in 14:
+		var a := i * 2.4
+		var far := 0.34 * sqrt((i + 0.5) / 14.0)
+		_niete(b, Vector3(cos(a) * far * 1.15, 0.06 + sin(a) * far * 0.85, -0.206), Vector3.FORWARD, 0.017, Color("#7a0f1c"), 5, 0.6)
+	var gelb := Color("#ffe07a")
+	_kasten(b, Vector3(0.09, 0.2, -0.205), Vector3(0.52, 0.46, 0.045), gelb.lightened(0.1), LACK, 0.8, 0.8, 6, 16, Vector3(0, 0, 0.2))
+	_block(b, Vector3(0.09, 0.24, -0.265), Vector3(0.35, 0.31, 0.12), gelb, LACK, 0.55, 0.035, Vector3(0.05, 0.08, 0.22))
+	b.place = before
+	# Krümel
+	for q: Array in [[0.22, -0.74, 0.095], [-0.58, -0.75, 0.085], [0.62, -0.87, 0.08], [-0.94, -0.52, 0.06], [0.92, -0.5, 0.06], [-0.2, -0.9, 0.04], [0.42, -0.62, 0.035]]:
+		b.blob(Vector3(q[0], q[2] * 0.62, q[1]), Vector3.ONE * q[2], Color("#c98a48") if q[2] != 0.085 else Color("#eccb90"), SAND, 0.0, 0.35, roundi(q[0] * 100.0), 0.5)
+
+
+func m_croissant(b: M) -> void:
+	var n := FastNoiseLite.new()
+	n.frequency = 2.6
+	# Mittellinie: Sichel, die Spitzen zeigen nach hinten
+	var weg := func(t: float) -> Vector3: return Vector3(1.17 * sin(t * 1.35) / sin(1.35), 0.41 - 0.09 * t * t, -0.27 + 0.87 * pow(absf(t), 2.1))
+	var rows := 104
+	var stufe := func(u: float, t: float) -> float:   # 0..1 innerhalb einer Teiglage, Lagen laufen schräg um die Rolle
+		return absf(t) * 5.6 + 0.42 - 0.3 * cos(TAU * (u - 0.25)) * (1.0 - 0.4 * absf(t)) + 0.05 * n.get_noise_2d(u * 3.0, t)
+	b.grid(rows, 26, func(u: float, v: float) -> Vector3:
+		var t := v * 2.0 - 1.0
+		var c: Vector3 = weg.call(t)
+		var d := ((weg.call(minf(t + 0.02, 1.0)) as Vector3) - (weg.call(maxf(t - 0.02, -1.0)) as Vector3)).normalized()
+		var side := d.cross(Vector3.UP).normalized()
+		var top := side.cross(d).normalized()
+		var a := TAU * u
+		var f := fposmod(stufe.call(u, t), 1.0)
+		var lage := floorf(stufe.call(u, t))
+		var dick := 0.5 * pow(maxf(0.0, 1.0 - pow(absf(t), 2.3)), 0.62) * (1.0 - 0.05 * lage) + 0.0
+		var ridge := 0.93 + 0.13 * (1.0 - pow(f, 1.6)) * smoothstep(0.0, 0.07, f)
+		var streif := 0.012 * sin(a * 9.0 + t * 14.0 + 6.0 * n.get_noise_2d(t * 3.0, u * 2.0))
+		var p := c + (side * cos(a) * 0.98 + top * sin(a)) * dick * (ridge + streif)
+		p.y = maxf(p.y, -0.05 + 0.02 * absf(cos(a)))
+		return p, Color.WHITE, GLATT, 0.4, func(u: float, v: float) -> Color:
+		var t := v * 2.0 - 1.0
+		var f := fposmod(stufe.call(u, t), 1.0)
+		var back := sin(TAU * u)
+		var c := Color("#cf8433").lerp(Color("#8e4a17"), smoothstep(0.55, 0.05, f) * 0.75).lerp(Color("#f0c57c"), 0.85 * smoothstep(0.8, 1.0, f))
+		c = c.lerp(Color("#dca055"), 0.5 * smoothstep(-0.2, -0.8, back))
+		return c.darkened(0.12 * maxf(0.0, sin(TAU * u * 9.0 + t * 14.0))).darkened(0.25 * smoothstep(0.85, 1.0, absf(t))))
+	# Blättchen und Krümel
+	var r := _wuerfel(2)
+	for i in 9:
+		var a := r.randf() * TAU
+		b.blob(Vector3(cos(a) * r.randf_range(0.5, 0.95), 0.012, -0.12 + sin(a) * 0.52), Vector3(r.randf_range(0.03, 0.06), 0.014, r.randf_range(0.025, 0.045)), Color("#d89a4c"), GLATT, 0.2, 0.7, i, 0.35)
+	for i in 34:   # Hagelzucker
+		var t := r.randf_range(-0.72, 0.72)
+		var c: Vector3 = weg.call(t)
+		var a := r.randf_range(0.7, PI - 0.7)
+		var dick := 0.5 * pow(1.0 - pow(absf(t), 2.3), 0.62) * (1.0 - 0.05 * floorf(stufe.call(a / TAU, t))) * (0.945 + 0.13 * (1.0 - pow(fposmod(stufe.call(a / TAU, t), 1.0), 1.6)))
+		var d := ((weg.call(t + 0.02) as Vector3) - (weg.call(t - 0.02) as Vector3)).normalized()
+		var side := d.cross(Vector3.UP).normalized()
+		_block(b, c + (side * cos(a) * 0.98 + side.cross(d).normalized() * sin(a)) * dick, Vector3.ONE * r.randf_range(0.022, 0.034), Color("#fffaf0"), LACK, 0.5, 0.006, Vector3(r.randf() * 3.0, r.randf() * 3.0, 0))
+
+
+func m_zuckerwatte(b: M) -> void:
+	var pink := Color("#ee84c4")
+	var white := Color("#fbf3f2")
+	var rot := Color("#e0447a")
+	# Dach: zehn Bahnen mit Volant und Lichterkette
+	var mitte := Vector3(0, 0, 0.2)
+	var dach := func(u: float, v: float) -> Vector3:
+		var a := TAU * u
+		var bay := 0.5 - 0.5 * cos(a * 10.0)
+		var rad := lerpf(0.02, 1.12, v) * (1.0 - 0.025 * bay * v)
+		return mitte + Vector3(cos(a) * rad, 2.64 - 0.47 * pow(v, 0.9) - 0.04 * bay * sin(PI * v), sin(a) * rad)
+	for bay in 10:
+		var tone := white if bay % 2 == 0 else Color("#ff9ad2")
+		for side: float in [-1.0, 1.0]:
+			b.inside = side < 0.0
+			b.grid(4, 3, func(u: float, v: float) -> Vector3: return dach.call((bay + u) / 10.0, v) - Vector3(0, 0.0 if side > 0.0 else 0.01, 0), tone, GLATT, 0.0, func(_u: float, v: float) -> Color: return tone.darkened(0.08 * v if side > 0.0 else 0.2))
+			b.grid(1, 6, func(u: float, v: float) -> Vector3:
+				var p: Vector3 = dach.call((bay + u) / 10.0, 1.0)
+				return p + Vector3(0, -v * (0.05 + 0.06 * sin(PI * u)), 0) + (p - mitte - Vector3.UP * p.y).normalized() * 0.004 * side, tone, GLATT, 0.0)
+		b.inside = false
+		_perle(b, (dach.call(bay / 10.0, 1.0) as Vector3) - Vector3(0, 0.075, 0), 0.034, [Color("#ffe27a"), Color("#8fe9ff"), Color("#ff9ad2")][bay % 3], LACK, -1.0, 4, 7)
+	_dreh(b, Transform3D(Basis.IDENTITY, mitte + Vector3(0, 2.62, 0)), _hoch([[0.06, 0], [0.05, 0.03], [0.02, 0.04], [0.035, 0.065], [0, 0.09]]), 10, MESSING, LACK, 0.7)
+	# Wagenkasten mit Rahmen, Feldern, Tresen
+	var start := b.points.size()
+	_block(b, Vector3(0, 0.62, 0), Vector3(1.42, 0.66, 0.82), pink, LACK, 0.4, 0.05)
+	_block(b, Vector3(0, 0.98, 0), Vector3(1.5, 0.07, 0.9), white, LACK, 0.5, 0.025)
+	_block(b, Vector3(0, 0.29, 0), Vector3(1.46, 0.06, 0.86), rot, LACK, 0.5, 0.02)
+	_block(b, Vector3(0, 0.63, -0.412), Vector3(1.24, 0.52, 0.02), rot, LACK, 0.4, 0.01)
+	_block(b, Vector3(0, 0.63, -0.42), Vector3(1.18, 0.46, 0.02), Color("#ffe3f1"), LACK, 0.4, 0.008)
+	_paar(func(x: float) -> void:
+		for y: float in [0.45, 0.63, 0.81]:
+			_niete(b, Vector3(x * 0.54, y, -0.43), Vector3.FORWARD, 0.026, [Color("#ffd23a"), Color("#6fc4ff"), Color("#ff7ac2")][roundi((y - 0.45) / 0.18)], 7, 0.6))
+	_schrift(b, "SUPER", Vector3(0, 0.735, -0.4325), 0.15, Vector3.LEFT, Vector3.UP, rot, 0.4, 0.2)
+	_schrift(b, "ZUCKER", Vector3(0, 0.52, -0.4325), 0.13, Vector3.LEFT, Vector3.UP, Color("#7a4ac0"), 0.4, 0.2)
+	_paar(func(x: float) -> void:
+		_block(b, Vector3(x * 0.71, 0.62, -0.38), Vector3(0.07, 0.64, 0.09), white, LACK, 0.5, 0.02)
+		_block(b, Vector3(x * 0.712, 0.63, 0.02), Vector3(0.02, 0.46, 0.6), Color("#ffc4e4"), LACK, 0.4, 0.008)
+		# Gedrehte Dachstangen
+		_dreh(b, Transform3D(Basis.IDENTITY, Vector3(x * 0.65, 0.98, 0.2)), _hoch([[0.055, 0], [0.055, 0.03], [0.032, 0.05]]), 10, MESSING, LACK, 0.7)
+		b.grid(18, 8, func(u: float, v: float) -> Vector3:
+			var a := TAU * u + v * 14.0
+			return Vector3(x * 0.65 + cos(a) * 0.03, 1.0 + v * 1.24, 0.2 + sin(a) * 0.03), white, LACK, 0.6, func(u: float, _v: float) -> Color: return rot if int(u * 8.0 + 0.5) % 4 < 2 else white)
+		# Speichenrad
+		var hub := Vector3(x * 0.8, 0.32, 0.1)
+		_ring(b, hub, 0.305, 0.042, Vector3.RIGHT, Color("#4a3a4c"), GLATT, 0.2, 26, Vector3.ONE, Callable(), 6)
+		_ring(b, hub, 0.262, 0.022, Vector3.RIGHT, white, LACK, 0.5, 24, Vector3.ONE, Callable(), 5)
+		_dreh(b, _richt(hub - Vector3(x * 0.05, 0, 0), Vector3(x, 0, 0)), _hoch([[0.05, 0], [0.05, 0.075], [0.03, 0.095], [0, 0.1]]), 10, MESSING, LACK, 0.7)
+		for i in 8:
+			var a := TAU * i / 8.0
+			_stab(b, hub + Vector3(0, cos(a) * 0.04, sin(a) * 0.04), hub + Vector3(0, cos(a) * 0.255, sin(a) * 0.255), 0.013, 0.013, white, LACK, 0.5, 5, false)
+		_stab(b, Vector3(x * 0.5, 0.3, 0.38), Vector3(x * 0.5, 0.72, 0.72), 0.02, 0.02, STAHL, LACK, 0.6, 7)
+		_stab(b, Vector3(x * 0.55, 0.0, -0.3), Vector3(x * 0.55, 0.28, -0.3), 0.028, 0.03, white, LACK, 0.5, 8))
+	_nur_nah(b, start)
+	_nur_fern(b, func(g: M) -> void:
+		_quader(g, Vector3(0, 0.62, 0), Vector3(1.42, 0.68, 0.82), pink, LACK, 0.4)
+		_quader(g, Vector3(0, 0.98, 0), Vector3(1.5, 0.07, 0.9), white, LACK, 0.5)
+		_flaeche(g, [Vector3(0.6, 0.38, -0.425), Vector3(-0.6, 0.38, -0.425), Vector3(-0.6, 0.88, -0.425), Vector3(0.6, 0.88, -0.425)], Color("#ffe3f1"), LACK, 0.4, Vector3.FORWARD)
+		_paar(func(x: float) -> void:
+			var hub := Vector3(x * 0.8, 0.32, 0.1)
+			_stab(g, Vector3(x * 0.65, 0.98, 0.2), Vector3(x * 0.65, 2.24, 0.2), 0.036, 0.036, Color("#f0a0b8"), LACK, 0.5, 4, false)
+			_ring(g, hub, 0.3, 0.05, Vector3.RIGHT, Color("#4a3a4c"), GLATT, 0.2, 10, Vector3.ONE, Callable(), 3)
+			for k in 2:
+				var d := Vector3(0, cos(k * PI / 2.0), sin(k * PI / 2.0)) * 0.27
+				var e := Vector3(0, -d.z, d.y).normalized() * 0.025
+				for t: float in [-1.0, 1.0]:
+					_flaeche(g, [hub - d - e, hub - d + e, hub + d + e, hub + d - e], white, LACK, 0.5, Vector3(t, 0, 0))))
+	_stab(b, Vector3(-0.8, 0.32, 0.1), Vector3(0.8, 0.32, 0.1), 0.025, 0.025, STAHL, LACK, 0.6, 7, false)
+	_stab(b, Vector3(-0.56, 0.72, 0.72), Vector3(0.56, 0.72, 0.72), 0.026, 0.026, rot, LACK, 0.5, 8)
+	# Drei Zuckerwatten in Papiertüten auf einer Halterung
+	_block(b, Vector3(0, 1.2, -0.15), Vector3(1.24, 0.03, 0.12), white, LACK, 0.5, 0.01)
+	_paar(func(x: float) -> void: _stab(b, Vector3(x * 0.58, 1.0, -0.15), Vector3(x * 0.58, 1.2, -0.15), 0.016, 0.016, STAHL, LACK, 0.6, 6, false))
+	for q: Array in [[0.5, Color("#ffe39a")], [0.0, Color("#9fd6ff")], [-0.5, Color("#ff9fd8")]]:
+		var x: float = q[0]
+		var c: Color = q[1]
+		_dreh(b, Transform3D(Basis.IDENTITY, Vector3(x, 1.03, -0.15)), _hoch([[0, 0], [0.012, 0], [0.075, 0.42]]), 12, white, GLATT, 0.0, func(u: float, _p: Vector2) -> Color: return rot if int(u * 12.0) % 3 == 0 else white)
+		var k := Koerper.new(GLATT)
+		k.grain = 0.0
+		k.ball(Vector3(x, 1.6, -0.15), Vector3(0.17, 0.16, 0.17), c, 0.04)
+		for i in 9:
+			var a := i * 2.4
+			var y := 1.0 - (i + 0.5) / 4.5
+			k.ball(Vector3(x + cos(a) * 0.125 * sqrt(1.0 - y * y), 1.6 + y * 0.115, -0.15 + sin(a) * 0.125 * sqrt(1.0 - y * y)), Vector3.ONE * (0.075 + 0.015 * (i % 3)), c.lightened(0.12 * (i % 2)), 0.025)
+		k.relief = func(p: Vector3, _n: Vector3) -> float: return 0.006 * sin(p.x * 70.0 + p.y * 30.0) * sin(p.y * 60.0 - p.z * 40.0)
+		_haut(b, k, [], 0.02, 520)
+	# Zuckertopf mit gesponnener Watte auf dem Tresen
+	_dreh(b, Transform3D(Basis.IDENTITY, Vector3(0, 1.01, 0.17)), _hoch([[0.2, 0], [0.24, 0.03], [0.27, 0.14], [0.285, 0.15], [0.275, 0.165], [0.23, 0.06], [0, 0.05]]), 20, STAHL.lightened(0.25), LACK, 0.75)
+	b.blob(Vector3(0, 1.1, 0.17), Vector3(0.19, 0.07, 0.19), Color("#ffc0e6"), GLATT, 0.0, 0.5, 3, 0.7)
 
 
