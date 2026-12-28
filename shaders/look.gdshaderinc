@@ -47,7 +47,7 @@ float layer_of(vec3 c, float a) {
 		return high > 0.8 ? 5.0 : 1.0;
 	}
 	if (c.g >= c.r && c.g > c.b) {
-		return 3.0;
+		return rich > 0.5 && high > 0.75 ? 0.0 : 3.0; // Grelles Grün ist kein Laub, sondern ein Bauklotz
 	}
 	if (c.r > c.g && c.g > c.b) {
 		return high < 0.8 ? 2.0 : (rich < 0.5 ? 4.0 : 0.0);
