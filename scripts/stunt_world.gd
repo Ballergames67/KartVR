@@ -36,21 +36,31 @@ func build(p_track: Track, p_scenery: Scenery) -> void:
 ## Kastenträger unter der Fahrbahn und Lichterketten an den Kanten.
 func _girder(stunt: Stunt) -> void:
 	var steel := _main.lerp(Color("#59616c"), 0.45)
-	track.extrude([Vector2(1.5, -1.25), Vector2(1.1, -2.7), Vector2(-1.1, -2.7), Vector2(-1.5, -1.25)], Toon.paint(), stunt.from, stunt.to, steel, 12)
+	# Der Träger läuft weiter, solange die Fahrbahn in der Luft ist, sonst endet er mitten über den Köpfen.
+	var from := stunt.from
+	var to := stunt.to
+	while stunt.from - from < 90.0 and _in_the_air(from - 5.0):
+		from -= 5.0
+	while to - stunt.to < 90.0 and _in_the_air(to + 5.0):
+		to += 5.0
+	track.extrude([Vector2(1.5, -1.25), Vector2(1.1, -2.7), Vector2(-1.1, -2.7), Vector2(-1.5, -1.25)], Toon.paint(), from, to, steel, 12)
+	var cap := Toon.combine([[Toon.box(Vector3(2.9, 1.5, 0.3)), Toon.at(0, -1.98, 0), steel, 12]])
+	for end: float in [from, to]:
+		Toon.instance(cap, self, track.frame_at(end)).visibility_range_end = 260.0
 	var beams: Array[Transform3D] = []
 	var lamps: Array[Transform3D] = []
-	var count := int((stunt.to - stunt.from) / 5.0)
+	var count := int((to - from) / 5.0)
 	for i in count + 1:
-		var at := lerpf(stunt.from, stunt.to - 0.01, float(i) / count)
+		var at := lerpf(from, to - 0.01, float(i) / count)
 		var frame := track.frame_at(at)
 		var half := track.wall_at(at) + 0.9
 		beams.append((frame * Toon.at(0, -1.55, 0)).scaled_local(Vector3(half, 1, 1)))
 		for side: float in [-1.0, 1.0]:
 			lamps.append(frame * Toon.at(side * half, -0.7, 0))
 	var beam := Toon.combine([[Toon.box(Vector3(2.0, 0.5, 0.5)), Toon.at(0, 0, 0), steel.darkened(0.15), 12]])
-	Toon.scatter(self, beam, null, beams, [], 60.0, 75.0, 260.0)
+	Toon.scatter(self, beam, null, beams, [], 120.0, 110.0, 260.0)
 	var lamp := Toon.combine([[Toon.ball(0.26), Toon.at(0, 0, 0), Toon.lit(_light)]])
-	Toon.scatter(self, lamp, null, lamps, [], 60.0, 75.0, 320.0)
+	Toon.scatter(self, lamp, null, lamps, [], 120.0, 110.0, 320.0)
 
 
 func _loop(stunt: Stunt) -> void:
@@ -79,6 +89,11 @@ func _loop(stunt: Stunt) -> void:
 		Toon.instance(Toon.combine(parts), self)
 	for k in 4:
 		scenery.reserve(stunt.foot + stunt.ahead * (k - 1.5) * 9.0, 17.0)
+
+
+func _in_the_air(at: float) -> bool:
+	var frame := track.frame_at(at)
+	return track.ride_at(at) == null and not track.in_gap(at) and track.stunts.all(func(s: Stunt) -> bool: return at < s.from or at > s.to) and frame.origin.y - _floor(frame.origin) > 5.0
 
 
 func _floor(at: Vector3) -> float:

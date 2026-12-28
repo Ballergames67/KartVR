@@ -152,10 +152,12 @@ void fragment() {
 			vec3 tint = mix(mix(vec3(0.34, 0.07, 0.02), vec3(0.72, 0.24, 0.03), smoothstep(0.35, 0.55, h)), vec3(0.78, 0.5, 0.08), smoothstep(0.6, 0.8, h));
 			color = mix(color, tint * (0.35 + fine.b * 0.9), smoothstep(0.2, 0.75, soft(p * 0.21 + 9.0)) * 0.68);
 		} else if (style == 9) { // Betonplatten
+			// Nur wo es flach ist, am Hang sähen die Fugen wie ein Netz aus.
+			float eben = smoothstep(0.9, 0.975, up.y);
 			vec2 q = p / 7.0;
-			color *= 0.93 + 0.14 * hash(floor(q));
+			color *= 1.0 + 0.14 * (hash(floor(q)) - 0.5) * eben;
 			float gap = min(near_int(q.x), near_int(q.y)) * 7.0;
-			color *= 1.0 - 0.4 * (1.0 - smoothstep(0.06, 0.14 + aa, gap)) * mid;
+			color *= 1.0 - 0.4 * (1.0 - smoothstep(0.06, 0.14 + aa, gap)) * mid * eben;
 			color *= 1.0 - 0.18 * smoothstep(0.62, 0.8, soft(p * 0.3 + 11.0)) * mid;
 		} else if (style == 10) { // Moospolster
 			float n = soft(p * 0.8) * 0.6 + soft(p * 2.7) * 0.4;
@@ -166,7 +168,7 @@ void fragment() {
 		vec3 back = normalize((VIEW_MATRIX * vec4(0.0, 0.0, 1.0, 0.0)).xyz);
 		vec3 bend = right * tilt.x + back * tilt.y;
 		// Steile Hänge zeigen Fels. In Wüste und Asche liegende Bänke, sonst grobe Brocken mit Klüften ohne Vorzugsrichtung.
-		if (style < 6 || style == 8 || style == 10) {
+		if (style < 6 || style >= 8 && style <= 10) {
 			const bool baenke = style == 1 || style == 3;
 			vec2 wall = vec2(abs(up.x) > abs(up.z) ? p.y : p.x, world.y);
 			// Das grobe Rauschen verbiegt die Lage, sonst sieht man das Muster.

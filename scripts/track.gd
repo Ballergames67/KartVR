@@ -801,7 +801,7 @@ func _surface() -> void:
 		m.set_shader_parameter(names[i], c[i])
 	m.set_shader_parameter("glow", 0.7 if spec.style in [4, 7, 16, 20] else 0.0)
 	var w := wall + 0.5
-	var under: Color = c[6].darkened(0.35)
+	var under: Color = c[6].lerp(Color("8f8c88"), 0.55) # Unterseite der Brücken und Wendeln, von unten kommt kaum Licht
 	for span in road_spans():
 		# In Abschnitte geteilt, damit nur Sichtbares gezeichnet wird.
 		var parts := ceili((span.y - span.x) / 160.0)

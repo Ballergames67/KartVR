@@ -12,7 +12,7 @@ const FINE := 2
 ## sonst werden es mehr als 300 Zeichenaufrufe.
 const CROWDED := {
 	adlerhorst = [1.6, 2.0], bibliothek = [1.0, 1.6], bonbontal = [1.1, 1.9], dschungeltempel = [1.6, 2.0], frostgipfel = [1.2, 1.6],
-	herbstwald = [1.0, 1.6], kirschhain = [1.0, 1.6], klippen = [1.0, 1.6], korallenriff = [1.0, 1.9], kristallhoehle = [1.0, 1.6], mondbasis = [1.0, 1.6],
+	herbstwald = [1.0, 1.6], kirschhain = [1.0, 1.6], klippen = [1.0, 1.6], korallenriff = [1.4, 2.2], kristallhoehle = [1.0, 1.6], mondbasis = [1.0, 1.6],
 	pilzwald = [1.1, 1.6], sonnenwiese = [1.2, 1.9], spielzeugkiste = [1.0, 1.6], sternenbahn = [1.0, 1.9], saturnringe = [1.6, 1.6], galaxie = [1.0, 1.6], wasserfall = [1.6, 1.6], winterdorf = [1.0, 1.6],
 }
 const MARGIN := 130.0

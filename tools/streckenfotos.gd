@@ -6,7 +6,7 @@ extends Node
 
 const SIZE := Vector2i(800, 500)
 const PLACES: Dictionary[String, float] = {
-	sonnenwiese = 0.02, kirschhain = 0.53, herbstwald = 0.02, tulpenmuehlen = 0.62,
+	sonnenwiese = 0.02, kirschhain = 0.485, herbstwald = 0.02, tulpenmuehlen = 0.62,
 	palmenbucht = 0.02, korallenriff = 0.75, piratenbucht = 0.02, klippen = 0.50,
 	oasenbasar = 0.88, pharaonengrab = 0.25, kaktuscanyon = 0.88, goldmine = 0.38,
 	frostgipfel = 0.12, gletscher = 0.12, polarlicht = 0.75, winterdorf = 0.62,

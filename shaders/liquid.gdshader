@@ -70,6 +70,14 @@ void fragment() {
 		color = mix(deep * 0.86, bright, smoothstep(0.28, 0.52, n));
 		color = mix(color, foam, smoothstep(0.46, 0.74, n));
 		color *= clamp(1.0 + (n - m) * 2.4, 0.72, 1.16);
+		if (deep.g < 0.12) { // Sternennebel: feiner Staub und funkelnde Sterne
+			color = mix(color, bright * (0.55 + soft(q * 19.0)), 0.3 * fade);
+			vec2 cell = floor(p * 5.0);
+			vec2 spot = fract(p * 5.0) - 0.5 - (vec2(hash(cell), hash(cell + 3.0)) - 0.5) * 0.7;
+			float size = 0.03 + 0.05 * hash(cell + 7.0);
+			float star = max(0.0, 1.0 - length(spot) / size) + max(0.0, 1.0 - abs(spot.x * spot.y) * 2600.0) * max(0.0, 1.0 - length(spot) / (size * 3.5));
+			color += vec3(1.0, 0.95, 0.85) * star * step(0.55, hash(cell + 9.0)) * (0.6 + 0.4 * sin(TIME * 3.0 + hash(cell) * 40.0)) * fade;
+		}
 	} else if (style == 3) { // glattes Eis mit hellen Bruchlinien
 		vec2 q = p + (vec2(soft(p * 1.1), soft(p * 1.1 + 5.0)) - 0.5) * 0.5;
 		float big = texture(flaechen, vec3(q * 0.3, 14.0)).b;
