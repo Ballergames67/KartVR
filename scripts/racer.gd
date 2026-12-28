@@ -63,6 +63,13 @@ var _shove := 0.0
 ## Schub zur Seite in Metern pro Sekunde, von Böen und Sog
 var wind := 0.0
 var _fall_push := Vector3.ZERO
+## Abkürzung, auf der man gerade fährt, Meter seit ihrem Anfang und die Runde dazu in Metern
+var cut: Cut
+var cut_s := 0.0
+var _cut_lap := 0.0
+var _cut_air := false
+## Mit Schub in den tiefen Boden gefahren: Der Schwung trägt weiter.
+var _cut_rush := false
 var _pull: PullBeam
 var _effect: HitEffect
 var _was_spinning := false
@@ -138,6 +145,37 @@ func velocity() -> Vector3:
 	return -global_basis.z * speed
 
 
+# --- Abkürzungen ---
+
+func enter_cut(which: Cut, s: float) -> void:
+	cut = which
+	cut_s = s
+	_cut_lap = distance - fposmod(distance, race.track.length)
+	_cut_air = false
+	_cut_rush = false
+
+
+## Fortschritt auf der Abkürzung. Über der Lücke fliegt nur, wer schnell genug ist. false = abgestürzt.
+func _follow_cut() -> bool:
+	distance = _cut_lap + cut.offset_at(cut_s)
+	lateral = cut.side * (race.track.wall + 4.0)
+	height = 0.0
+	if boost_left > 0.0:
+		_cut_rush = true
+	if cut.in_gap(cut_s):
+		if not _cut_air and speed < Cut.LEAP_SPEED:
+			return false
+		_cut_air = true
+	else:
+		_cut_air = false
+	return true
+
+
+## Höhe über dem Weg: Rampe und Sprung.
+func _cut_height() -> float:
+	return cut.leap_height(cut_s) if cut.kind == Cut.LEAP and (speed >= Cut.LEAP_SPEED or cut_s < cut.gap_from()) else 0.0
+
+
 # --- Abgrund ---
 
 ## Weiter außen als die Straße reicht und dort steht keine Bande?
@@ -161,6 +199,9 @@ func _fall_step(delta: float) -> void:
 
 
 func _back_on_track() -> void:
+	if cut:
+		distance = _cut_lap + cut.from - 5.0
+		cut = null
 	lateral = 0.0
 	speed = 0.0
 	height = 0.0

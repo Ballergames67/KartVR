@@ -16,6 +16,21 @@ func _initialize() -> void:
 		print("PRUEF ", id, " ", describe(track), " ", check(track))
 		if args.suche == "1":
 			search(track, i, id)
+		for cut in track.cuts:
+			var close := 99.0
+			for m in range(9, int(cut.length) - 9):
+				var p: Vector3 = cut.points[m]
+				for q: Vector3 in track.points:
+					if absf(q.y - p.y) < 9.0:
+						close = minf(close, Vector2(q.x - p.x, q.z - p.z).length())
+			var fall := 0.0
+			for m in int(cut.length):
+				fall = maxf(fall, absf(cut.slope_at(m)))
+			for at: float in [cut.from, cut.to]:
+				if track.zones("tunnels").any(func(z: Vector2) -> bool: return at > z.x - 16.0 and at < z.y + 16.0):
+					print("  KURZ am Tunnel %s %.4f" % [id, at / track.length])
+			if close < track.wall + 1.5 or fall > 0.33:
+				print("  KURZ eng %s %.3f Mitte bis Mitte %.1f (Bande %.1f) Steigung %.2f" % [id, cut.from / track.length, close, track.wall, fall])
 		track.free()
 	quit()
 

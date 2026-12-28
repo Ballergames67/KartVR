@@ -6,9 +6,9 @@ extends Racer
 ## speed: Tempo vom langsamsten zum schnellsten Gegner. catch_up/wait: Gummiband hinter/vor den Spielern.
 ## corner: Tempoverlust in Kurven. item: Wartezeit bis zum Einsatz. miss: Streuung beim Werfen. dodge: Ausweichen. rings: Anteil der Ringe und Rampen, die einer mitnimmt.
 const LEVELS: Array[Dictionary] = [
-	{name = "Leicht", speed = Vector2(15.6, 18.0), catch_up = 2.5, wait = 3.5, corner = 70.0, item = Vector2(6, 12), miss = 0.35, dodge = 0.2, pads = false, rings = 0.12},
-	{name = "Mittel", speed = Vector2(18.0, 20.2), catch_up = 2.5, wait = 2.5, corner = 55.0, item = Vector2(3, 7), miss = 0.15, dodge = 0.6, pads = true, rings = 0.35},
-	{name = "Schwer", speed = Vector2(20.6, 22.4), catch_up = 3.5, wait = 0.8, corner = 40.0, item = Vector2(1.5, 4), miss = 0.05, dodge = 0.95, pads = true, rings = 0.6},
+	{name = "Leicht", speed = Vector2(15.6, 18.0), catch_up = 2.5, wait = 3.5, corner = 70.0, item = Vector2(6, 12), miss = 0.35, dodge = 0.2, pads = false, rings = 0.12, cuts = 0.0},
+	{name = "Mittel", speed = Vector2(18.0, 20.2), catch_up = 2.5, wait = 2.5, corner = 55.0, item = Vector2(3, 7), miss = 0.15, dodge = 0.6, pads = true, rings = 0.35, cuts = 0.12},
+	{name = "Schwer", speed = Vector2(20.6, 22.4), catch_up = 3.5, wait = 0.8, corner = 40.0, item = Vector2(1.5, 4), miss = 0.05, dodge = 0.95, pads = true, rings = 0.6, cuts = 0.35},
 ]
 
 var top_speed := 20.0
@@ -21,6 +21,8 @@ var _think := 0.0
 var _item_wait := 0.0
 var _lean := 0.0
 var _model: Node3D
+var _passed: Cut
+var _cut_start := Vector3.ZERO
 
 
 ## index zählt von 0 (vorne am Start) bis count - 1.
@@ -64,7 +66,16 @@ func _process(real_delta: float) -> void:
 		target = minf(speed, 10.0) if hit_type == Items.GLOVE else 0.0
 		if hit_type == Items.FROST:
 			rate = 3.0
+	if cut and cut.kind == Cut.MUD and boost_left <= 0.0 and not _cut_rush:
+		target = minf(target, Cut.MUD_SPEED)
 	speed = move_toward(speed, target, rate * delta)
+	if cut:
+		_ride_cut(delta)
+		_use_item(delta)
+		return
+	_look_for_cut()
+	if cut:
+		return
 	# Innen in der Kurve ist der Weg kürzer.
 	distance += speed * delta / maxf(0.5, 1.0 + track.bend_at(distance) * lateral)
 
@@ -91,6 +102,44 @@ func _process(real_delta: float) -> void:
 	global_transform = frame
 	_animate(_model, delta, -_lean)
 	_use_item(delta)
+
+
+## Gute Gegner kennen die Abkürzungen. Über Lücken und durch tiefen Boden fahren sie nur mit Schub.
+func _look_for_cut() -> void:
+	if mode != Ride.CAR or spin_left > 0.0 or finish_place > 0:
+		return
+	for way in race.track.cuts:
+		var ahead := way.from - fposmod(distance, race.track.length)
+		if ahead > 0.5 or ahead < -1.5 or _passed == way:
+			continue
+		_passed = way
+		if randf() > skill.cuts or way.kind != Cut.LEDGE and boost_left < 0.5:
+			return
+		_cut_start = global_position
+		enter_cut(way, 0.0)
+
+
+func _ride_cut(delta: float) -> void:
+	_passed = null
+	# Wer springt, hält den Schwung bis hinter die Lücke.
+	if cut.kind == Cut.LEAP and cut_s < cut.gap_from() + Cut.GAP:
+		speed = maxf(speed, Cut.LEAP_SPEED + 2.0)
+	cut_s += speed * delta
+	if cut_s >= cut.length:
+		distance = _cut_lap + cut.to
+		lateral = cut.side * (race.track.wall_at(cut.to) - 0.9)
+		_lane = lateral
+		cut = null
+		return
+	if not _follow_cut():
+		fall(velocity() * 0.7)
+		return
+	var frame := cut.frame_at(cut_s)
+	frame.origin.y += _cut_height()
+	frame.basis = frame.basis * Basis(Vector3.RIGHT, atan(cut.slope_at(cut_s)))
+	frame.origin = _cut_start.lerp(frame.origin, smoothstep(0.0, 14.0, cut_s))
+	global_transform = frame
+	_animate(_model, delta)
 
 
 func _choose_lane() -> float:

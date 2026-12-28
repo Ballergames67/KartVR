@@ -66,6 +66,9 @@ func build(p_track: Track) -> void:
 	var stunts := StuntWorld.new()
 	add_child(stunts)
 	stunts.build(track, self)
+	var cuts := CutWorld.new()
+	add_child(cuts)
+	cuts.build(track, self)
 	decor = Decor.new()
 	add_child(decor)
 	decor.build(track, self, world)
@@ -203,6 +206,7 @@ func _measure() -> void:
 	_abyss()
 	if not spec.get("space", false):
 		_mounds()
+		_trenches()
 	if not spec.get("space", false):
 		for ride in track.rides:
 			_carve(ride)
@@ -239,6 +243,33 @@ func _mounds() -> void:
 				keep = minf(keep, smoothstep(track.wall + 6.0, track.wall + 26.0, other.distance_to(spot)))
 			var top := found.frame.origin.y + Tunnels.cover_height(track, zone, found.offset, absf(found.lateral))
 			_heights[k] = lerpf(_heights[k], maxf(_heights[k], top), keep)
+
+
+## Unter Stegen fällt das Gelände ab, durch tiefen Boden führt der Weg ebenerdig.
+func _trenches() -> void:
+	for cut in track.cuts:
+		var box := Rect2(cut.points[0].x, cut.points[0].z, 0, 0)
+		for p in cut.points:
+			box = box.expand(Vector2(p.x, p.z))
+		box = box.grow(22.0)
+		var start := Vector2i(((box.position - _origin) / CELL).floor()).maxi(0)
+		var stop := Vector2i(((box.end - _origin) / CELL).ceil())
+		for zi in range(start.y, mini(stop.y, _size.y - 1) + 1):
+			for xi in range(start.x, mini(stop.x, _size.x - 1) + 1):
+				var k := zi * _size.x + xi
+				var spot := _origin + Vector2(xi, zi) * CELL
+				var found := cut.locate(Vector3(spot.x, 0, spot.y))
+				var gap := absf(found.y)
+				if found.x < -4.0 or found.x > cut.length + 4.0 or gap > 20.0:
+					continue
+				var line := cut.frame_at(found.x).origin.y
+				# Direkt an der Strecke bleibt der Boden, wie er ist.
+				var free := smoothstep(track.wall + 0.5, track.wall + 9.0, _clear[k])
+				if cut.kind == Cut.MUD:
+					_heights[k] = lerpf(lerpf(_heights[k], minf(_heights[k], line - 0.7), 1.0 - free), line - 0.35, free * (1.0 - smoothstep(6.0, 18.0, gap)))
+				else:
+					var deep := minf(_heights[k], line - 7.5)
+					_heights[k] = lerpf(minf(_heights[k], line - 0.8) if gap < 7.0 else _heights[k], deep, free * (1.0 - smoothstep(6.0, 18.0, gap)))
 
 
 ## Formt das Gelände an einer Passage: Schlucht unter dem Flug, Becken um das Wasser.
@@ -718,7 +749,7 @@ func _verge() -> void:
 		if track.in_zone(at, tunnels) or track.ride_at(at) or track.stunt_at(at) or track.wall_at(at) < track.wall - 0.1:
 			continue
 		for side: float in [-1.0, 1.0]:
-			if track.is_open(at, side):
+			if track.is_open(at, side) or track.mouth_at(at, side, true):
 				continue
 			# Meist nah an der Bande, manchmal näher am Randstein.
 			var out := track.wall - 0.75 - pow(_rng.randf(), 1.8) * maxf(room - 1.5, 0.0)
@@ -735,7 +766,7 @@ func _curve_signs() -> void:
 	var s := 0.0
 	while s < track.length:
 		var bend := track.bend_at(s)
-		if absf(bend) < 0.024 or track.in_zone(s, tunnels) or track.ride_at(s) or track.stunt_at(s):
+		if absf(bend) < 0.024 or track.in_zone(s, tunnels) or track.ride_at(s) or track.stunt_at(s) or track.near_mouth(s, 1.5):
 			s += 5.0
 			continue
 		var frame := track.frame_at(s)

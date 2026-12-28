@@ -18,6 +18,8 @@ var hazard_spots: Array[Hazards.Spot] = []
 var _gaps: Array[Vector2] = []
 ## Loopings, Wendeln, Trichter und Steilkurven
 var stunts: Array[Stunt] = []
+## Abkürzungen
+var cuts: Array[Cut] = []
 ## Je Punkt: Querneigung (positiv = rechts höher), Höhe des Geländes daneben und 1, wo die Straße frei über dem Boden steht
 var roll := PackedFloat32Array()
 var base := PackedFloat32Array()
@@ -62,6 +64,15 @@ func load_spec(index: int, extra := {}) -> void:
 	_shape_rides()
 	_insert_stunts()
 	_ease_slopes()
+	cuts.clear()
+	for wish: Array in spec.get("cuts", []):
+		cuts.append(Cut.make(self, wish[0] * length, wish[1] * length, wish[2], wish[3]))
+	# Schub vom Feld kurz davor würde den Turbo ersetzen: Solche Felder rücken hinter die Abkürzung.
+	spec.pads = spec.pads.map(func(pad: Vector2) -> Vector2:
+		for cut in cuts:
+			if cut.kind != Cut.LEDGE and cut.from - pad.x * length > -4.0 and cut.from - pad.x * length < 70.0:
+				return Vector2(fposmod(cut.to + 34.0, length) / length, pad.y)
+		return pad)
 	hazard_spots = Hazards.plan(self)
 	_gaps = Hazards.gaps(hazard_spots)
 
@@ -136,6 +147,15 @@ func loop_at(offset: float) -> Stunt:
 			var here := fposmod(offset, length)
 			if here > stunt.from and here < stunt.to:
 				return stunt
+	return null
+
+
+## Abkürzung, deren Öffnung hier auf dieser Seite liegt. end = auch am Ausgang.
+func mouth_at(offset: float, side: float, end := false) -> Cut:
+	var here := fposmod(offset, length)
+	for cut in cuts:
+		if cut.side == signf(side) and (absf(here - cut.from) < cut.mouth.x or end and absf(here - cut.to) < cut.mouth.y):
+			return cut
 	return null
 
 
@@ -355,7 +375,13 @@ func _place_boosts(ride: Ride) -> void:
 ## Liegt im Umkreis eine Passage? Dort ist kein Platz für Gefahren, Bögen und Ähnliches.
 func blocks(offset: float, room: float) -> bool:
 	return rides.any(func(ride: Ride) -> bool: return offset > ride.from - FUNNEL - room and offset < ride.to + FUNNEL + room) \
+		or cuts.any(func(cut: Cut) -> bool: return absf(offset - cut.from) < 12.0 + room or absf(offset - cut.to) < 12.0 + room) \
 		or stunts.any(func(stunt: Stunt) -> bool: return offset > stunt.from - 30.0 - room and offset < stunt.to + 45.0 + room)
+
+
+## Beginnt oder endet in der Nähe eine Abkürzung?
+func near_mouth(offset: float, room: float) -> bool:
+	return cuts.any(func(cut: Cut) -> bool: return absf(offset - cut.from) < cut.mouth.x + room or absf(offset - cut.to) < cut.mouth.y + room)
 
 
 func in_gap(offset: float) -> bool:
@@ -584,7 +610,7 @@ func _remap(added: Array[Vector2], before: float) -> void:
 		return at / length
 	spec.rows = spec.rows.map(to_new)
 	spec.pads = spec.pads.map(func(pad: Vector2) -> Vector2: return Vector2(to_new.call(pad.x), pad.y))
-	for key: String in ["drops", "bridges", "tunnels", "cuts"]:
+	for key: String in ["drops", "bridges", "tunnels"]:
 		if spec.has(key):
 			spec[key] = spec[key].map(func(zone: Array) -> Array:
 				var moved := zone.duplicate()
@@ -840,7 +866,7 @@ func _barrier() -> void:
 	var palette: Array = Props.BARRIER_COLORS[spec.barrier]
 	for side: float in [-1.0, 1.0]:
 		for i in count:
-			if is_open(length * (i + 0.5) / count, side) or ride_at(length * (i + 0.5) / count) or in_gap(length * (i + 0.5) / count):
+			if is_open(length * (i + 0.5) / count, side) or ride_at(length * (i + 0.5) / count) or in_gap(length * (i + 0.5) / count) or mouth_at(length * (i + 0.5) / count, side, true):
 				continue
 			var a := frame_at(length * i / count) * Vector3(side * (wall_at(length * i / count) + 0.45), 0, 0)
 			var b := frame_at(length * (i + 1) / count) * Vector3(side * (wall_at(length * (i + 1) / count) + 0.45), 0, 0)

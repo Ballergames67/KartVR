@@ -30,6 +30,12 @@ func run(probe: Node, race: Race, id: String) -> void:
 				var out := (track.frame_at(stunt.from).origin - stunt.middle).normalized() * Vector3(1, 0, 1)
 				shots.append(["s", Transform3D(Basis.IDENTITY, Vector3(stunt.middle.x, high + 24.0, stunt.middle.z) + out.rotated(Vector3.UP, 0.9) * 62.0).looking_at(Vector3(stunt.middle.x, high - 6.0, stunt.middle.z))])
 				shots.append(["i", track.frame_at(lerpf(stunt.from, stunt.to, 0.3)) * Toon.at(0, 2.4, 0, Vector3(-0.05, 0, 0))])
+	if "kurz" in what:
+		for cut in track.cuts:
+			shots.append(["m", track.frame_at(cut.from - 26.0) * Toon.at(cut.side * 2.0, 1.9, 0)])
+			shots.append(["n", cut.frame_at(1.0) * Toon.at(0, 2.2, 0, Vector3(-0.05, 0, 0))])
+			var mid := cut.frame_at(cut.length / 2.0)
+			shots.append(["o", (mid * Toon.at(26, 17, 34)).looking_at(mid.origin)])
 	var tris := 0
 	var calls := 0
 	for i in shots.size():

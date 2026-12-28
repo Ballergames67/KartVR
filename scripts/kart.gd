@@ -140,7 +140,8 @@ func _drive_alone() -> void:
 	var lane := clampf(-track.bend_at(distance + look) * 60.0, -track.road * 0.5, track.road * 0.5)
 	if track.ride_at(distance + look) == null:
 		lane = race.hazards.free_lane(self, lane, minf(track.road, track.wall_at(distance + look)) - 1.6, 1.0)
-	var goal := track.frame_at(distance + look) * Vector3(lane, 0, 0) - global_position
+	var target := cut._at(cut_s + look * 0.7) if cut else track.frame_at(distance + look) * Vector3(lane, 0, 0)
+	var goal := target - global_position
 	if goal.x * goal.x + goal.z * goal.z > 1.0:
 		_auto_steer = clampf(angle_difference(yaw, atan2(-goal.x, -goal.z)) * 3.2, -1.0, 1.0)
 
@@ -286,6 +287,8 @@ func _process(real_delta: float) -> void:
 		_update_speed(delta)
 		if race.track.loop_at(distance):
 			_loop(delta)
+		elif cut:
+			_ride_cut(delta)
 		else:
 			_move(delta)
 	# Beim eigenen Kart nur sanftes Wackeln: Kreiseln rund um den Kopf wäre unangenehm.
@@ -331,12 +334,14 @@ func _update_speed(delta: float) -> void:
 		speed = move_toward(speed, -reverse_speed * (brake if speed <= 0.0 else 1.0), (braking if speed > 0.0 else _specs.acceleration) * delta)
 	else:
 		var top: float = grass_speed if absf(lateral) > race.track.road + 0.5 else _specs.top
+		if cut:
+			top = Cut.MUD_SPEED if cut.kind == Cut.MUD else _specs.top
 		if mode != Ride.CAR:
 			top = Ride.TOP[mode] * _specs.top / VEHICLES[0].top
 		var target := top * gas if gas > 0.05 else 0.0
 		var rate: float = _specs.acceleration if target > speed else coasting
 		if speed > top:
-			rate = 14.0
+			rate = 14.0 if not cut else 5.0 if _cut_rush else 34.0
 		speed = move_toward(speed, target, rate * delta)
 
 
@@ -358,6 +363,17 @@ func _move(delta: float) -> void:
 	_at_wall = absf(spot.lateral) > limit and not track.is_open(spot.offset, spot.lateral)
 	if _at_wall:
 		var side := signf(spot.lateral)
+		var way := track.mouth_at(spot.offset, side)
+		if way and mode == Ride.CAR and speed > 0.0:
+			var there := way.locate(pos)
+			if there.x > -5.0 and there.x < way.length * 0.5 and absf(there.y) < way.half_at(there.x) + 0.6:
+				distance += wrapf(spot.offset - before.offset, -track.length / 2.0, track.length / 2.0)
+				enter_cut(way, there.x)
+				_ride_cut(0.0)
+				return
+		if track.mouth_at(spot.offset, side, true):
+			# Beim Auffahren aus einer Abkürzung sanft hereingleiten
+			limit = maxf(limit, absf(spot.lateral) - 5.0 * delta)
 		var into := (velocity().normalized()).dot(spot.frame.basis.x * side)
 		pos -= spot.frame.basis.x * (spot.lateral - side * limit)
 		if into > 0.0 and mode != Ride.CAR:
@@ -381,6 +397,43 @@ func _move(delta: float) -> void:
 	global_transform = Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, _pitch if GameSettings.comfort == 0 else 0.0), pos)
 	if _over_edge():
 		fall(velocity() * 0.7 + spot.frame.basis.x * signf(lateral) * 3.0)
+
+
+## Abkürzung: eigener schmaler Weg neben der Strecke.
+func _ride_cut(delta: float) -> void:
+	var track := race.track
+	var turn := minf(minf(absf(speed) / _specs.radius, _specs.grip / maxf(absf(speed), 1.0)), deg_to_rad(TURN_LIMIT[GameSettings.comfort]))
+	yaw += steering() * turn * (-1.0 if speed < 0.0 else 1.0) * delta
+	_heading = forward()
+	_at_wall = false
+	var pos := global_position + velocity() * delta
+	var there := cut.locate(pos)
+	cut_s = there.x
+	var edge := cut.half_at(cut_s) + 0.3
+	# An beiden Enden geht der Weg offen in die Fahrbahn über.
+	if cut_s >= cut.length or cut_s < -5.0 or absf(there.y) > edge and (cut_s < 2.5 or cut_s > cut.length - 2.5):
+		distance = _cut_lap + (cut.to if cut_s > cut.length * 0.5 else cut.from)
+		var spot := track.locate_near(pos, distance)
+		distance += wrapf(spot.offset - fposmod(distance, track.length), -track.length / 2.0, track.length / 2.0)
+		lateral = spot.lateral
+		cut = null
+		return
+	var frame := cut.frame_at(cut_s)
+	if absf(there.y) > edge:
+		if cut.kind == Cut.MUD:
+			pos -= frame.basis.x * (there.y - signf(there.y) * edge)
+			speed = move_toward(speed, 0.0, 14.0 * delta)
+			rumble(0.3, 0.05)
+		else:
+			fall(velocity() * 0.6 + frame.basis.x * signf(there.y) * 3.0)
+			return
+	if not _follow_cut():
+		fall(velocity() * 0.7)
+		return
+	var slope := cut.slope_at(cut_s)
+	_pitch = lerpf(_pitch, atan(slope) * forward().dot(-frame.basis.z), 1.0 - exp(-6.0 * delta))
+	pos.y = _smooth_height(frame.origin.y + _cut_height(), slope * velocity().dot(-frame.basis.z), delta) if delta > 0.0 else global_position.y
+	global_transform = Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, _pitch if GameSettings.comfort == 0 else 0.0), pos)
 
 
 ## Im Looping klebt das Fahrzeug an der Fahrbahn, gelenkt wird quer dazu. Zum Anhalten reicht der Schwung nicht.
