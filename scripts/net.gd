@@ -30,6 +30,7 @@ var team_size := 6
 var cup := -1
 var cup_tracks: Array[int] = []
 var cup_index := 0
+var cup_started := -1 # welcher Pokal gerade läuft, der Zufalls-Pokal mischt bei jeder Abfrage neu
 ## Punkte im laufenden Pokal, Fahrer-ID -> Punkte
 var scores: Dictionary[int, int] = {}
 var team_of: Dictionary[int, int] = {}
@@ -334,6 +335,7 @@ func start_race() -> void:
 		return
 	scores.clear()
 	cup_index = 0
+	cup_started = cup
 	cup_tracks.clear()
 	var next := choice
 	if cup >= 0:
@@ -366,7 +368,7 @@ func next_race() -> void:
 
 ## Passt der laufende Pokal noch zur Auswahl in der Lobby?
 func cup_goes_on() -> bool:
-	return has_next_race() and cup >= 0 and TrackList.cup_tracks(cup) == cup_tracks
+	return has_next_race() and cup >= 0 and cup == cup_started
 
 
 ## Hält das Startfeld fest. Wer beim Laden geht, ändert es nicht mehr, sonst stünden auf jedem Gerät andere Gegner.

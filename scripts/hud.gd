@@ -88,7 +88,8 @@ func update(place: int, count: int, lap: int, laps: int, seconds: float, extra :
 		_show_place(place)
 	_write(_count, "von %d" % count)
 	_write(_lap, "Runde %d/%d" % [lap, laps])
-	_write(_time, "%d:%04.1f" % [int(seconds) / 60, fmod(seconds, 60.0)])
+	var tenths := int(maxf(seconds, 0.0) * 10.0)
+	_write(_time, "%d:%02d.%d" % [tenths / 600, tenths / 10 % 60, tenths % 10])
 	_write(_extra, extra)
 	_place_dots()
 

@@ -62,6 +62,7 @@ var _last_lap := false
 ## Zeiten der eigenen Runden, und ob es neue Bestzeiten waren
 var lap_times: Array[float] = []
 var new_record := false
+var _known := false # Gab es für diese Strecke schon vor dem Rennen eine beste Runde?
 var _lap_start := 0.0
 var _lap_record := false
 var _status_wait := 0.0
@@ -122,7 +123,7 @@ func _line_up() -> void:
 		racer.id = Net.grid[player] if player >= 0 else -1 - slot
 		racer.team = Net.team_of_player(racer.id) if player >= 0 else Net.grid_bots[slot]
 		racer.vehicle = Net.vehicle_of(racer.id) if player >= 0 else int(number % 3 == 1)
-		racer.title = Net.player_name(racer.id) if player >= 0 else ""
+		racer.title = "Spieler %d" % (player + 1) if player >= 0 else ""
 		var color := _color(number, racer.team)
 		racer.color = color
 		racer.character = Net.character_of(racer.id) if player >= 0 else _bot_character(slot)
@@ -300,10 +301,12 @@ func _process(delta: float) -> void:
 func _time_laps() -> void:
 	if countdown > 0.0 or over or lap_times.size() >= laps or kart.lap() <= lap_times.size() + 1:
 		return
+	if lap_times.is_empty():
+		_known = Records.best(track.spec.id) > 0.0
 	var seconds := race_time - _lap_start
 	_lap_start = race_time
 	lap_times.append(seconds)
-	_lap_record = Records.add(track.spec.id, "runde", seconds)
+	_lap_record = Records.add(track.spec.id, "runde", seconds) and _known
 	new_record = new_record or _lap_record
 	if lap_times.size() == laps:
 		new_record = Records.add(track.spec.id, "rennen%d" % laps, race_time) or new_record
