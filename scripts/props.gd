@@ -138,6 +138,7 @@ static func only_bones(source: ArrayMesh, bones: Array, offset := Vector3.ZERO, 
 	clean[Mesh.ARRAY_VERTEX] = points
 	clean[Mesh.ARRAY_NORMAL] = arrays[Mesh.ARRAY_NORMAL]
 	clean[Mesh.ARRAY_COLOR] = arrays[Mesh.ARRAY_COLOR]
+	clean[Mesh.ARRAY_TEX_UV] = arrays[Mesh.ARRAY_TEX_UV]
 	clean[Mesh.ARRAY_INDEX] = kept
 	var tool := SurfaceTool.new()
 	tool.create_from_arrays(clean)

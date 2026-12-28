@@ -5,7 +5,7 @@ uniform vec3 top : source_color;
 uniform vec3 horizon : source_color;
 uniform vec3 bottom : source_color;
 uniform vec3 sun : source_color;
-uniform float sun_size = 0.05;
+uniform float sun_size = 0.032;
 uniform float stars = 0.0;
 uniform vec3 nebula : source_color = vec3(0.0);
 uniform int style = 0;
@@ -23,6 +23,16 @@ float soft(vec2 p) {
 	vec2 i = floor(p);
 	vec2 f = p - i;
 	return texture(noise_map, (i + f * f * (3.0 - 2.0 * f) + 0.5) / 256.0).r;
+}
+
+// Vier Lagen Rauschen, gegeneinander gedreht.
+float wolke(vec2 q) {
+	float n = soft(q) * 0.5;
+	q = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * q * 2.03;
+	n += soft(q) * 0.27;
+	q = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * q * 2.11;
+	n += soft(q) * 0.15;
+	return n + soft(q * 2.3) * 0.08;
 }
 
 void sky() {
@@ -45,7 +55,7 @@ void sky() {
 		vec3 high = cross(side, LIGHT0_DIRECTION);
 		float a = atan(dot(d, high), dot(d, side));
 		float ray = smoothstep(0.35, 0.65, abs(sin(a * 9.0 + TIME * 0.05)));
-		color = mix(color, sun, ray * 0.16 * smoothstep(-0.2, 0.9, dot(d, LIGHT0_DIRECTION)));
+		color = mix(color, sun, ray * 0.05 * smoothstep(-0.2, 0.9, dot(d, LIGHT0_DIRECTION)));
 	} else if (style == 2 && d.y > 0.0) { // Vorhänge aus Licht
 		for (int k = 0; k < 2; k++) {
 			float f = float(k);
@@ -72,15 +82,28 @@ void sky() {
 		color = mix(color, cirrus_color * (1.0 - spots * 0.16), disc);
 		color += cirrus_color * 0.3 * exp(-max(a - 0.12, 0.0) * 9.0) * (1.0 - disc);
 	}
-	if (cirrus > 0.0 && d.y > 0.0) {
-		vec2 q = flat_ * vec2(0.9, 2.2) + TIME * 0.006;
-		float n = soft(q) * 0.6 + soft(q * 2.6) * 0.3 + soft(q * 6.0) * 0.1;
-		color = mix(color, cirrus_color, smoothstep(0.52, 0.78, n) * smoothstep(0.0, 0.2, d.y) * cirrus);
+	vec3 to_sun = LIGHT0_ENABLED ? LIGHT0_DIRECTION : vec3(0.3, 0.8, 0.3);
+	float near_sun = clamp(dot(d, to_sun), 0.0, 1.0);
+	if (style == 0 || style == 1) { // Dunst zur Sonne hin
+		color += sun * 0.16 * pow(near_sun, 6.0) * (1.0 - clamp(d.y, 0.0, 1.0));
+	}
+	if (cirrus > 0.0 && d.y > 0.0) { // Haufenwolken mit Licht- und Schattenseite, darüber Schleier
+		vec2 q = d.xz / (d.y + 0.12) * 0.85 + TIME * 0.004;
+		float veil = wolke(q * vec2(0.45, 1.3) + 7.0);
+		color = mix(color, cirrus_color, smoothstep(0.5, 0.85, veil) * 0.4 * cirrus * smoothstep(0.0, 0.25, d.y));
+		float n = wolke(q);
+		float limit = 0.62 - cirrus * 0.16;
+		float body = smoothstep(limit, limit + 0.13, n);
+		float shade = clamp((n - wolke(q + to_sun.xz * 0.22)) * 3.2 + 0.55, 0.0, 1.0);
+		vec3 dim = mix(top, horizon, 0.55) * 0.62 + cirrus_color * 0.16;
+		vec3 puff = mix(dim, cirrus_color * 1.02, shade * (1.15 - 0.45 * smoothstep(limit + 0.1, limit + 0.35, n)));
+		puff += sun * pow(near_sun, 10.0) * (1.0 - body) * 0.5;
+		color = mix(color, puff, body * smoothstep(0.015, 0.16, d.y) * 0.95);
 	}
 	if (LIGHT0_ENABLED && style != 5 && style != 6 && style != 7) {
 		float a = acos(clamp(dot(d, LIGHT0_DIRECTION), -1.0, 1.0));
 		color = mix(color, sun, 1.0 - smoothstep(sun_size, sun_size * 1.15, a));
-		color += sun * 0.25 * exp(-a * 5.0);
+		color += sun * (0.2 * exp(-a * 5.0) + 0.5 * exp(-a * 26.0));
 	}
 	COLOR = color;
 }

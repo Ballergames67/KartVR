@@ -1,5 +1,5 @@
 class_name Toon
-## Hilfen für den Cartoon-Look: runde Formen, satte Farben, helle Kanten.
+## Hilfen für Modelle aus Grundformen und das gemeinsame Material (Oberflächen siehe look.gdshaderinc).
 ## Farben stecken in den Eckpunkten, damit ein ganzes Modell nur einen Draw Call braucht.
 
 const PAINT := preload("res://shaders/toon.gdshader")
@@ -129,6 +129,7 @@ static func _add_surface(mesh: ArrayMesh, parts: Array, material: Material) -> v
 	var points := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
+	var skins := PackedVector2Array()  # Oberfläche und Verdeckung, siehe look.gdshaderinc
 	var indices := PackedInt32Array()
 	for part: Array in parts:
 		var arrays: Array = part[0].surface_get_arrays(0)
@@ -138,11 +139,14 @@ static func _add_surface(mesh: ArrayMesh, parts: Array, material: Material) -> v
 		normals.append_array(Transform3D(place.basis.inverse().transposed()) * (arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array))
 		if part[2] == null:
 			colors.append_array(arrays[Mesh.ARRAY_COLOR])
+			if arrays[Mesh.ARRAY_TEX_UV] != null:
+				skins.append_array(arrays[Mesh.ARRAY_TEX_UV])
 		else:
 			var fill := PackedColorArray()
 			fill.resize(arrays[Mesh.ARRAY_VERTEX].size())
 			fill.fill(Color(part[2], 0.0 if part[2].a > 1.0 else 1.0))
 			colors.append_array(fill)
+		skins.resize(points.size())
 		for i: int in arrays[Mesh.ARRAY_INDEX]:
 			indices.append(start + i)
 	var out := []
@@ -150,6 +154,7 @@ static func _add_surface(mesh: ArrayMesh, parts: Array, material: Material) -> v
 	out[Mesh.ARRAY_VERTEX] = points
 	out[Mesh.ARRAY_NORMAL] = normals
 	out[Mesh.ARRAY_COLOR] = colors
+	out[Mesh.ARRAY_TEX_UV] = skins
 	out[Mesh.ARRAY_INDEX] = indices
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out)
 	mesh.surface_set_material(mesh.get_surface_count() - 1, material)

@@ -33,6 +33,26 @@ noise_map={
 "type": "sampler2D",
 "value": "res://shaders/noise.res"
 }
+flaechen={
+"type": "sampler2DArray",
+"value": "res://shaders/flaechen.png"
+}
+sonne={
+"type": "vec3",
+"value": Vector3(0.3, 0.8, 0.5)
+}
+himmel_oben={
+"type": "color",
+"value": Color(0.2, 0.45, 0.9, 1)
+}
+himmel_rand={
+"type": "color",
+"value": Color(0.75, 0.88, 1, 1)
+}
+himmel_boden={
+"type": "color",
+"value": Color(0.35, 0.4, 0.3, 1)
+}
 
 [xr]
 

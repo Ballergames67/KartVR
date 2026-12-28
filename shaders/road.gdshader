@@ -1,7 +1,9 @@
 shader_type spatial;
 // Ganze Fahrbahn samt Randstreifen und Curbs in einem Material.
-// UV.x = Meter rechts der Mitte, UV.y = Meter seit dem Start. Alles gerechnet, keine Texturen.
-render_mode diffuse_lambert_wrap, specular_disabled;
+// UV.x = Meter rechts der Mitte, UV.y = Meter seit dem Start. Muster gerechnet, Struktur aus shaders/flaechen.png.
+render_mode specular_disabled;
+
+#include "res://shaders/boden.gdshaderinc"
 
 uniform float half_road = 6.0;
 uniform int style = 0;
@@ -37,6 +39,15 @@ float soft(vec2 p) {
 	vec2 i = floor(p);
 	vec2 f = p - i;
 	return texture(noise_map, (i + f * f * (3.0 - 2.0 * f) + 0.5) / 256.0).r;
+}
+
+varying vec3 across;
+varying vec3 along;
+
+void vertex() {
+	// Fahrbahnachsen im Blickraum: rechts und voraus.
+	across = normalize((MODELVIEW_MATRIX * vec4(TANGENT, 0.0)).xyz);
+	along = normalize((MODELVIEW_MATRIX * vec4(cross(NORMAL, TANGENT), 0.0)).xyz);
 }
 
 void fragment() {
@@ -235,6 +246,21 @@ void fragment() {
 		road = mix(road, line, stripe(ax - half_road + 0.7, 0.1, fw.x));
 	}
 
+	const float kind = (style == 0 || style == 21) ? 7.0 : ((style == 1 || style == 14) ? 2.0 : ((style == 3) ? 14.0 : ((style == 4 || style == 11) ? 12.0 : ((style == 5 || style == 9 || style == 12) ? 1.0
+		: ((style == 7 || style == 10 || style == 16 || style == 20) ? 15.0 : ((style == 8 || style == 15) ? 4.0 : ((style == 13 || style == 19) ? 13.0 : 5.0)))))));
+	const float size = style == 0 || style == 21 ? 0.55 : (style == 11 || style == 4 ? 0.25 : (style == 3 ? 0.12 : 0.4));
+	const float wet = (style == 7 || style == 10 || style == 16 || style == 17 || style == 20 || style == 4) ? 0.35 : (style == 6 || style == 11 ? 0.6 : 1.0);
+	vec2 at = (style == 1 ? m.yx : m) * size;
+	vec4 tex = textureGrad(flaechen, vec3(at, kind), vec2(fw.x * size, 0.0), vec2(0.0, fw.y * size));
+	float before = dot(road, vec3(0.4));
+	road *= mix(1.0, tex.b * 1.36, 0.95);
+	road *= 0.86 + 0.28 * smoothstep(0.3, 0.7, soft(m * vec2(0.23, 0.07) + 4.0));
+	vec2 tilt = (style == 1 ? tex.gr : tex.rg) * 2.0 - 1.0;
+	// Fugen und Risse sind dunkler als ihre Umgebung: aus dem Helligkeitssprung wird eine Kante.
+	vec2 jump = vec2(dFdx(before) / max(abs(dFdx(m.x)) + abs(dFdy(m.x)), 0.001), dFdy(before) / max(fw.y, 0.001));
+	tilt -= clamp(jump * 0.12, -0.6, 0.6) * detail;
+	grain = clamp(tex.a * wet, 0.12, 1.0);
+
 	float in_curb = smoothstep(half_road - 0.45 - fw.x, half_road - 0.45 + fw.x, ax);
 	float block = smoothstep(0.5 - fw.y * 0.25, 0.5 + fw.y * 0.25, near_int(m.y / 4.0) * 2.0);
 	block = mix(block, 0.5, 0.55 * smoothstep(0.1, 0.5, road_blur));
@@ -246,10 +272,19 @@ void fragment() {
 	float in_verge = smoothstep(half_road + 0.45 - fw.x, half_road + 0.45 + fw.x, ax);
 	float band = smoothstep(0.35, 0.65, soft(m * vec2(0.5, 0.22)) * 0.7 + soft(m * 1.9) * 0.3 * detail + 0.1);
 	vec3 verge = mix(verge_a, verge_b, band);
-	verge *= 1.0 + (hash(floor(m * vec2(7.0, 3.5))) - 0.5) * 0.12 * detail;
+	bool green = verge_a.g > verge_a.r && verge_a.g > verge_a.b;
+	vec4 edge_tex = textureGrad(flaechen, vec3(m * 0.62, green ? 8.0 : 4.0), vec2(fw.x * 0.62, 0.0), vec2(0.0, fw.y * 0.62));
+	verge *= edge_tex.b * 1.45;
 	color = mix(color, verge, in_verge);
+	color *= mix(1.0, 0.72 + 0.4 * tex.b, in_curb * (1.0 - in_verge));
+	tilt = mix(tilt, edge_tex.rg * 2.0 - 1.0, in_verge);
+	grain = mix(mix(grain, 0.5, in_curb), 0.9, in_verge);
 	light *= 1.0 - in_verge;
+	NORMAL = normalize(NORMAL + (across * tilt.x + along * tilt.y) * mix(0.55, 0.3, in_curb * (1.0 - in_verge)) + across * sign(m.x) * in_curb * (1.0 - in_verge) * clamp((ax - half_road) * 0.9, -0.4, 0.4));
+	vec3 high = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+	vec3 seen = himmel(VIEW, NORMAL, high, grain) * (1.0 - in_verge * 0.7);
+	color = mix(pigment(color), color, light);
 	ALBEDO = color;
-	EMISSION = color * light;
+	EMISSION = color * light + seen * 0.7;
 	ROUGHNESS = 1.0;
 }

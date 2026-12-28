@@ -4,6 +4,11 @@ shader_type spatial;
 // style: 0 Wasser mit Lichtnetz und Himmelsspiegelung, 1 Lava mit Krusten, 2 Wolkenmeer, 3 spiegelndes Eis
 render_mode unshaded, cull_disabled;
 
+global uniform sampler2DArray flaechen : repeat_enable, filter_linear_mipmap;
+global uniform vec4 himmel_oben : source_color;
+global uniform vec4 himmel_rand : source_color;
+global uniform vec3 sonne; // Richtung zur Sonne
+
 uniform vec3 deep : source_color;
 uniform vec3 bright : source_color;
 uniform vec3 foam : source_color;
@@ -52,19 +57,30 @@ void fragment() {
 		float line = min(abs(fract(q.x + 0.5) - 0.5), abs(fract(q.y * 0.8 + q.x * 0.3 + 0.5) - 0.5));
 		color = mix(deep, bright, soft(p * 0.8) * 0.8);
 		color = mix(color, foam, (1.0 - smoothstep(0.008, 0.025 + aa * 0.12, line)) * fade * 0.85);
-	} else { // zwei Wellenmuster, wo sie sich treffen, liegt das Lichtnetz
-		float a = soft(p * 0.9 + vec2(t * 0.05, t * 0.035));
-		float b = soft(p * 1.7 - vec2(t * 0.045, -t * 0.06));
-		float net = 1.0 - smoothstep(0.02, 0.07 + aa * 0.3, abs(a - b));
-		float flat_ = 1.0 - clamp(dot(normalize(VIEW), normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz)), 0.0, 1.0);
-		color = mix(deep, bright, clamp(a * 0.9 + b * 0.5 - 0.15 + w * 0.05 * fade, 0.0, 1.0));
-		color = mix(color, sky, pow(flat_, 3.0) * 0.5);
-		color = mix(color, foam, net * fade * 0.42);
-		color = mix(color, foam, smoothstep(0.68, 0.8, a * b * 1.9) * 0.5 * fade);
+	} else { // Wasser: Wellen kippen die Spiegelung, unten schimmert die Tiefe durch
+		vec2 q = p * 0.9;
+		vec4 one = texture(flaechen, vec3(q * 0.8 + vec2(t * 0.012, t * 0.008), 5.0));
+		vec4 two = texture(flaechen, vec3(q.yx * 2.3 + vec2(-t * 0.02, t * 0.017), 4.0));
+		vec2 tilt = (one.rg * 2.0 - 1.0) * 0.9 + (two.rg * 2.0 - 1.0) * 0.35 * fade + vec2(cos(p.x + t * 0.6), cos(p.y * 1.1 - t * 0.5)) * 0.03;
+		vec3 n = normalize(vec3(tilt.x * 0.5, 1.0, tilt.y * 0.5));
+		vec3 eye = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
+		float edge = 1.0 - clamp(dot(n, eye), 0.0, 1.0);
+		float edge2 = edge * edge;
+		float mirror = 0.03 + 0.8 * edge2 * edge2 * edge;
+		vec3 back = reflect(-eye, n);
+		vec3 seen = mix(himmel_rand.rgb, himmel_oben.rgb, clamp(back.y * 1.4, 0.0, 1.0));
+		float a = soft(p * 0.35 + 3.0);
+		color = mix(deep * 0.62, bright * 0.8, smoothstep(0.25, 0.8, a * 0.7 + (one.b - 0.7) * 1.2));
+		// Lichtnetz auf dem Grund, nur in Ufernähe und von oben deutlich.
+		float net = 1.0 - smoothstep(0.0, 0.09 + aa * 0.3, abs(soft(p * 1.9 + tilt + t * 0.05) - soft(p * 2.3 - tilt - t * 0.05)));
+		color += bright * net * 0.16 * fade * (1.0 - edge);
+		color = mix(color, seen, mirror);
+		color += vec3(1.0, 0.95, 0.85) * pow(clamp(dot(back, sonne), 0.0, 1.0), 220.0) * 2.5;
+		color = mix(color, foam, smoothstep(0.78, 0.95, one.b * 0.6 + two.b * 0.5) * 0.18 * fade);
 	}
 	if (shore > 0.5) {
 		float edge = 1.0 - smoothstep(2.3, 2.9 + aa, UV.x + 0.5 * sin(UV.y * 0.7 + t * 1.3) + 0.35 * sin(UV.y * 1.9 - t));
-		color = mix(color, foam, edge * 0.85);
+		color = mix(color, foam, edge * (0.35 + 0.5 * smoothstep(0.35, 0.6, soft(p * 7.0 + t * 0.1))));
 	}
 	if (!FRONT_FACING) { // Blick von unten: heller Schimmer mit Wellenlinien
 		float c = soft(p * 2.1 + vec2(t * 0.09, -t * 0.07));

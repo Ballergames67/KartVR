@@ -1,8 +1,10 @@
 shader_type spatial;
-// Gelände: Farbe aus dem Mesh plus gerechnetes Muster je Landschaft.
+// Gelände: Farbe aus dem Mesh plus Struktur und Muster je Landschaft.
 // style: 0 Wiese, 1 Sandrippeln, 2 Schnee, 3 rissiger Boden, 4 Meeresgrund mit Lichtnetz, 5 Mond,
 // 6 Dielen, 7 Tischdecke, 8 Laub, 9 Pflaster/Beton, 10 Moos und Wurzeln
-render_mode diffuse_lambert_wrap, specular_disabled;
+render_mode specular_disabled;
+
+#include "res://shaders/boden.gdshaderinc"
 
 uniform float patches = 0.1;
 uniform int style = 0;
@@ -42,12 +44,19 @@ void fragment() {
 	float mid = 1.0 - smoothstep(0.6, 2.5, aa);
 	vec3 color = COLOR.rgb;
 	float light = 0.0;
+	// Zweimal dieselbe Struktur, nah und in Weit: so sieht man keine Wiederholung.
+	const float kind = style == 0 ? 8.0 : (style == 2 ? 5.0 : (style == 3 ? 14.0 : (style == 6 ? 2.0 : (style == 7 ? 13.0 : (style == 8 ? 9.0 : (style == 9 ? 1.0 : (style == 10 ? 11.0 : 4.0)))))));
+	const float size = style == 0 ? 0.62 : (style == 8 ? 0.34 : (style == 3 ? 0.13 : (style == 9 ? 0.3 : 0.4)));
+	vec4 fine = texture(flaechen, vec3(p * size, kind));
+	vec4 wide = texture(flaechen, vec3(vec2(p.y, -p.x) * size * 0.171 + 0.3, kind));
+	vec2 tilt = (fine.rg * 2.0 - 1.0) + (wide.rg * 2.0 - 1.0).yx * vec2(-0.6, 0.6);
+	color *= mix(1.0, fine.b * 1.45, 0.9) * mix(1.0, wide.b * 1.4, 0.6);
+	grain = clamp(fine.a, 0.3, 1.0);
 	float big = soft(p * 0.06) * 0.6 + soft(p * 0.17) * 0.4;
 	color *= 1.0 + (smoothstep(0.42, 0.6, big) - 0.5) * patches * 1.4;
 
 	if (style == 0) { // Halme und Blümchen
-		vec2 c = floor(p * vec2(5.0, 2.2));
-		color *= 1.0 + (hash(c) - 0.5) * 0.2 * near;
+		color = mix(color, color * vec3(1.35, 1.12, 0.55), smoothstep(0.5, 0.75, soft(p * 0.4 + 3.0)) * 0.45);
 		vec2 d = floor(p * 0.9);
 		float bloom = 1.0 - smoothstep(0.07, 0.11, length(fract(p * 0.9) - 0.5 - (vec2(hash(d), hash(d + 4.0)) - 0.5) * 0.6));
 		color = mix(color, accent, bloom * step(0.9, hash(d + 8.0)) * (1.0 - smoothstep(0.05, 0.2, aa)));
@@ -95,18 +104,9 @@ void fragment() {
 		color = mix(color, accent, (c.x + c.y) * 0.5);
 		color *= 1.0 + 0.07 * (step(0.5, fract((p.x + p.y) * 1.2)) - 0.5) * near;
 	} else if (style == 8) { // Laubteppich
-		for (int k = 0; k < 2; k++) {
-			vec2 q = p * (1.5 + float(k) * 0.55) + float(k) * 3.7;
-			vec2 c = floor(q);
-			float a = hash(c + 3.0) * 6.28;
-			vec2 f = fract(q) - 0.5 - (vec2(hash(c), hash(c + 5.0)) - 0.5) * 0.35;
-			f = vec2(f.x * cos(a) - f.y * sin(a), f.x * sin(a) + f.y * cos(a));
-			float leaf = 1.0 - smoothstep(0.24, 0.29, abs(f.x) * 1.9 + abs(f.y) * 0.95);
-			float h = hash(c + 8.0);
-			vec3 tint = h < 0.33 ? vec3(0.72, 0.13, 0.03) : (h < 0.66 ? vec3(0.9, 0.36, 0.03) : vec3(0.85, 0.6, 0.06));
-			color = mix(color, tint, leaf * step(0.35, hash(c + 12.0)) * (1.0 - smoothstep(0.08, 0.3, aa)) * 0.85);
-		}
-		color = mix(color, vec3(0.8, 0.36, 0.05), smoothstep(0.08, 0.3, aa) * 0.3);
+		float h = soft(p * 1.9) * 0.65 + fine.b * 0.5;
+		vec3 tint = mix(mix(vec3(0.34, 0.07, 0.02), vec3(0.72, 0.24, 0.03), smoothstep(0.35, 0.55, h)), vec3(0.78, 0.5, 0.08), smoothstep(0.6, 0.8, h));
+		color = mix(color, tint * (0.35 + fine.b * 0.9), smoothstep(0.3, 0.55, soft(p * 0.21 + 9.0)) * 0.85);
 	} else if (style == 9) { // Betonplatten
 		vec2 q = p / 7.0;
 		color *= 0.93 + 0.14 * hash(floor(q));
@@ -116,15 +116,25 @@ void fragment() {
 	} else if (style == 10) { // Moospolster
 		float n = soft(p * 0.8) * 0.6 + soft(p * 2.7) * 0.4;
 		color = mix(color, accent, smoothstep(0.5, 0.68, n) * 0.4 * mid);
-		color *= 1.0 + (hash(floor(p * 7.0)) - 0.5) * 0.16 * near;
 	}
 	// Steile Hänge zeigen Fels mit Schichten.
 	if (style < 6 || style == 8 || style == 10) {
 		float steep = 1.0 - smoothstep(0.52, 0.74, up.y + (soft(p * 0.2) - 0.5) * 0.3);
-		float layer = 0.84 + 0.22 * smoothstep(0.42, 0.58, soft(vec2(world.y * 0.55 + soft(p * 0.07) * 3.0, (p.x + p.y) * 0.03))) + 0.14 * (soft(vec2(world.y * 1.4, (p.x + p.y) * 0.3)) - 0.5);
-		color = mix(color, rock * layer, steep);
+		vec2 wall = vec2(abs(up.x) > abs(up.z) ? p.y : p.x, world.y);
+		vec4 stone = texture(flaechen, vec3(wall * vec2(0.09, 0.12), 1.0));
+		float layer = 0.8 + 0.3 * smoothstep(0.42, 0.58, soft(vec2(world.y * 0.55 + soft(p * 0.07) * 3.0, (p.x + p.y) * 0.03)));
+		color = mix(color, rock * layer * (0.25 + stone.b * 0.95), steep);
+		tilt = mix(tilt, (stone.rg * 2.0 - 1.0) * 1.4, steep);
+		grain = mix(grain, stone.a, steep);
 		light *= 1.0 - steep;
 	}
+	vec3 high = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+	vec3 right = normalize((VIEW_MATRIX * vec4(1.0, 0.0, 0.0, 0.0)).xyz);
+	vec3 back = normalize((VIEW_MATRIX * vec4(0.0, 0.0, 1.0, 0.0)).xyz);
+	NORMAL = normalize(NORMAL + (right * tilt.x + back * tilt.y) * 0.8);
+	AO = 0.55 + 0.45 * fine.b;
+	color = pigment(color);
+	color += himmel(VIEW, NORMAL, high, grain) * 0.6;
 	ALBEDO = color;
 	EMISSION = accent * light;
 	ROUGHNESS = 1.0;

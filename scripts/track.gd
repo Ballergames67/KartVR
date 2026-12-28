@@ -449,8 +449,11 @@ func extrude(profile: Array, material: Material, from: float, to: float, color :
 	var normals := PackedVector3Array()
 	var uvs := PackedVector2Array()
 	var colors := PackedColorArray()
+	var tangents := PackedFloat32Array()
 	var indices := PackedInt32Array()
 	var count := maxi(1, roundi((to - from) / STEP))
+	# Modell-Shader lesen in UV etwas anderes, siehe look.gdshaderinc.
+	var painted := material == Toon.paint()
 	for i in count + 1:
 		var along := lerpf(from, to, float(i) / count)
 		var frame := frame_at(along)
@@ -461,7 +464,8 @@ func extrude(profile: Array, material: Material, from: float, to: float, color :
 			for v: Vector2 in [a, b]:
 				verts.append(frame * Vector3(v.x, v.y, 0))
 				normals.append(normal)
-				uvs.append(Vector2(v.x, along))
+				uvs.append(Vector2.ZERO if painted else Vector2(v.x, along))
+				tangents.append_array([frame.basis.x.x, frame.basis.x.y, frame.basis.x.z, 1.0])
 				colors.append(color)
 	var row := (profile.size() - 1) * 2
 	for i in count:
@@ -477,6 +481,7 @@ func extrude(profile: Array, material: Material, from: float, to: float, color :
 	arrays[Mesh.ARRAY_COLOR] = colors
 	arrays[Mesh.ARRAY_INDEX] = indices
 	var mesh := ArrayMesh.new()
+	arrays[Mesh.ARRAY_TANGENT] = tangents
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	Toon.instance(mesh, self).material_override = material
 

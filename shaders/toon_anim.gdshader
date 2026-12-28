@@ -7,7 +7,8 @@ render_mode specular_disabled;
 #include "res://shaders/look.gdshaderinc"
 
 uniform float sway = 0.0;
-uniform float rim_strength = 0.45;
+uniform float rim_strength = 0.5;
+uniform float detail_strength = 1.0;
 
 mat3 turn(int axis, float a) {
 	float s = sin(a);
@@ -22,9 +23,7 @@ mat3 turn(int axis, float a) {
 }
 
 void vertex() {
-	shine = shine_of(COLOR.a);
-	gloss = gloss_of(COLOR.a);
-	COLOR.rgb = to_linear(COLOR.rgb);
+	LOOK_START
 	int kind = int(CUSTOM0.w + 0.5);
 	if (kind > 0) {
 		vec3 pivot = CUSTOM0.xyz;

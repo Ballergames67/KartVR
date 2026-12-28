@@ -74,8 +74,6 @@ func build(p_track: Track) -> void:
 	_gate()
 	_curve_signs()
 	_verge()
-	if spec.clouds > 0:
-		_clouds()
 	if spec.has("flakes"):
 		var wish: Array = spec.flakes
 		world.dry.append(floaters(wish[0], wish[1], wish[2] * 2.0, wish[3]))
@@ -97,7 +95,7 @@ func _atmosphere() -> void:
 		sky_material.set_shader_parameter(names[i], spec.sky[i])
 	sky_material.set_shader_parameter("stars", spec.get("stars", 0.0))
 	sky_material.set_shader_parameter("nebula", spec.get("nebula", Color.BLACK))
-	sky_material.set_shader_parameter("cirrus", spec.get("cirrus", 0.0))
+	sky_material.set_shader_parameter("cirrus", maxf(spec.get("cirrus", 0.0), minf(spec.clouds / 24.0, 1.0)))
 	sky_material.set_shader_parameter("cirrus_color", spec.get("cirrus_color", Color.WHITE))
 	var sky := Sky.new()
 	sky.sky_material = sky_material
@@ -107,7 +105,8 @@ func _atmosphere() -> void:
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = spec.light[2]
-	env.ambient_light_energy = spec.light[3]
+	# Weniger Streulicht, mehr Sonne: so werfen die Oberflächen Schatten und Glanz.
+	env.ambient_light_energy = spec.light[3] * 0.72
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	if spec.fog > 0.0:
 		env.fog_enabled = true
@@ -115,10 +114,18 @@ func _atmosphere() -> void:
 		env.fog_density = spec.fog
 		env.fog_sky_affect = 0.0
 	$"../WorldEnvironment".environment = env
+	# Dieselben Farben spiegeln sich in allen Modellen.
+	RenderingServer.global_shader_parameter_set("himmel_oben", spec.sky[0])
+	RenderingServer.global_shader_parameter_set("himmel_rand", spec.sky[1])
+	RenderingServer.global_shader_parameter_set("himmel_boden", (spec.ground[0] as Color).lerp(spec.sky[2], 0.4) if spec.has("ground") else spec.sky[2])
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_white = 5.0
+	env.tonemap_exposure = 0.86
 	var sun: DirectionalLight3D = $"../Sun"
 	sun.light_color = spec.light[0]
-	sun.light_energy = spec.light[1]
+	sun.light_energy = spec.light[1] * 1.3
 	sun.rotation_degrees = spec.light[4]
+	RenderingServer.global_shader_parameter_set("sonne", sun.basis.z)
 
 
 # --- Gelände ---
@@ -693,18 +700,6 @@ func _curve_signs() -> void:
 		s += 14.0
 	Toon.scatter(self, Props.mesh("arrows_left"), null, left, [], 80.0, 75.0, 180.0)
 	Toon.scatter(self, Props.mesh("arrows_right"), null, right, [], 80.0, 75.0, 180.0)
-
-
-func _clouds() -> void:
-	var places: Array[Transform3D] = []
-	var colors: Array[Color] = []
-	var middle := _origin + Vector2(_size) * CELL / 2.0
-	for i: int in spec.clouds:
-		var angle := _rng.randf() * TAU
-		var far := _rng.randf_range(130, 340)
-		places.append(Toon.at(middle.x + cos(angle) * far, _rng.randf_range(70, 115), middle.y + sin(angle) * far, Vector3(0, angle, 0), Vector3.ONE * _rng.randf_range(1, 2)))
-		colors.append(spec.get("cloud_color", Color.WHITE))
-	Toon.scatter(self, Props.mesh("cloud"), null, places, colors, 300.0, 75.0, 900.0)
 
 
 ## Kleinteile in der Luft rund um den Fahrer: Schnee, Blüten, Funken, unter Wasser Schwebeteilchen.
