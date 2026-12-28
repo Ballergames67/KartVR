@@ -8,7 +8,7 @@ const Koerper := preload("res://tools/koerper.gd")
 const Figuren := preload("res://tools/figuren_modelle.gd")
 const FELL := 6
 const HAUT := 5
-## Dreiecke der groben Fassung, wo der Bauer nichts anderes sagt
+## Dreiecke der groben Fassung je Name, sonst 450. 0 = die vorhandene grobe Fassung bleibt
 var fern := {}
 
 
@@ -39,7 +39,7 @@ func _initialize() -> void:
 		if not packs.has(where):
 			packs[where] = load(where) if ResourceLoader.exists(where) and not args.has("probe") else ModelPack.new()
 		var pack: ModelPack = packs[where]
-		for part: String in ["", "_lod"]:
+		for part: String in (["", "_lod"] if fern.get(job.kind, 450) > 0 or args.has("probe") else [""]):
 			var b: M = job["b" + part]
 			var mesh := b.mesh()
 			mesh.resource_name = job.kind + part
@@ -85,7 +85,8 @@ func _bauen(job: Dictionary) -> void:
 	var worth := PackedFloat32Array()
 	worth.resize(f.points.size())
 	worth.fill(1.0)
-	var kept := Figuren.simplify(f, f.corners, worth, fern.get(job.kind, 450))
+	var goal: int = fern.get(job.kind, 450)
+	var kept := Figuren.simplify(f, f.corners, worth, goal if goal > 0 else 450)
 	var g := M.new()
 	g._moving = b._moving
 	var to: Dictionary[int, int] = {}
