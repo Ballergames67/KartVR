@@ -50,10 +50,18 @@ func receive(s: PackedFloat32Array) -> void:
 	spin_left = s[8]
 	boost_left = s[9]
 	shield_left = s[10]
-	if s[11] >= -1.0 and (s[11] < Items.NAMES.size() or int(s[11]) == HAZARD):
+	if s[11] == Items.NONE or int(s[11]) == HAZARD or Items.is_known(int(s[11])):
 		hit_type = int(s[11])
 		hit_length = HIT_TIMES.get(hit_type, HIT_TIME)
-	pull_left = s[12]
+	kick_left = s[12]
+	rocket_left = s[13]
+	rainbow_left = s[14]
+	gps_left = s[15]
+	shrink_left = s[16]
+	oil_left = s[17]
+	item = int(s[18]) if s[18] < Items.NAMES.size() else Items.NONE
+	item_next = int(s[19]) if s[19] < Items.NAMES.size() else Items.NONE
+	drift_angle = clampf(s[20], -1.2, 1.2)
 	if is_player and s.size() > STATE_SIZE:
 		for i in 3:
 			var k := STATE_SIZE + i * 6
@@ -79,7 +87,9 @@ func _process(delta: float) -> void:
 	_count_down_effects(delta)
 	_follow_ride(delta)
 	if _model:
-		_animate(_model, delta)
+		_animate(_model, delta, drift_angle)
+		_show_size(_model)
+		_look.drift(drift_angle, delta)
 	for i in _limbs.size():
 		_limbs[i] = _limbs[i].interpolate_with(_limb_goals[i], weight)
 	if not _limbs.is_empty():
@@ -99,6 +109,11 @@ func _follow_ride(delta: float) -> void:
 	rise = lerpf(rise, clampf((height - before) / maxf(delta, 0.001), -8.0, 8.0), 1.0 - exp(-8.0 * delta))
 	_show_shadow()
 	_take_ring()
+
+
+## Items verwaltet nur das Gerät des Fahrers, was er trägt, steht in receive().
+func give(_type: int, _uses := 0) -> bool:
+	return false
 
 
 ## Den Schub meldet das Gerät des Fahrers selbst, hier leuchtet nur der Ring.

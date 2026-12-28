@@ -221,7 +221,7 @@ func _pose(delta: float) -> void:
 			lids = maxf(lids, 0.25 * wind_up)
 		"hit":
 			var fade := 1.0 - smoothstep(0.75, 1.0, part)
-			if _kind == 6: # eingefroren: starr und bibbernd
+			if _kind == Items.FROST: # eingefroren: starr und bibbernd
 				var shiver := sin(_time * 70.0) * 0.02 * fade
 				chest_turn.z += shiver
 				head_turn += Vector3(0.12, 0, -shiver * 2.0)

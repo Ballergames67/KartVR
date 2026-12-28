@@ -20,6 +20,7 @@ var _level := 0.0
 var _think := 0.0
 var _item_wait := 0.0
 var _lean := 0.0
+var _drift_time := 0.0
 var _model: Node3D
 var _passed: Cut
 var _cut_start := Vector3.ZERO
@@ -55,13 +56,19 @@ func _process(real_delta: float) -> void:
 		target -= absf(track.bend_at(distance + 9.0)) * skill.corner * (1.0 if mode == Ride.CAR else 0.5)
 		if finish_place > 0:
 			target = 12.0
+		elif rocket_left > 0.0:
+			target = rocket_pace()
 		elif boost_left > 0.0:
-			target = 30.0
-		elif pull_left > 0.0:
-			target = PULL_SPEED
+			target = 30.0 * minf(pace_factor(), 1.0)
+		elif gps_left > 0.0:
+			target = maxf(target, VEHICLES[vehicle].top)
+		elif kick_left > 0.0:
+			target = maxf(target, KICK_SPEED - 1.0) * minf(pace_factor(), 1.0)
+		else:
+			target *= pace_factor()
 	var rate := 9.0 if target > speed else 26.0
-	if pull_left > 0.0:
-		rate = 30.0
+	if rocket_left > 0.0:
+		rate = 34.0
 	if spin_left > 0.0:
 		target = minf(speed, 10.0) if hit_type == Items.GLOVE else 0.0
 		if hit_type == Items.FROST:
@@ -85,12 +92,12 @@ func _process(real_delta: float) -> void:
 		_lane = _choose_lane()
 	var before := lateral
 	if spin_left <= 0.0:
-		lateral = move_toward(lateral, _lane, (4.5 if mode == Ride.CAR else 7.0) * delta * clampf(speed / 10.0, 0.0, 1.0))
+		lateral = move_toward(lateral, _lane, (4.5 if mode == Ride.CAR else 7.0) * (0.35 if oil_left > 0.0 else 1.0) * delta * clampf(speed / 10.0, 0.0, 1.0))
 	lateral += _shove_step(delta)
-	if _over_edge():
+	if _over_edge() and gps_left <= 0.0 and rocket_left <= 0.0:
 		fall(velocity() * 0.7 + global_basis.x * signf(lateral) * 4.0)
 		return
-	if not track.is_open(distance, lateral):
+	if not track.is_open(distance, lateral) or gps_left > 0.0 or rocket_left > 0.0:
 		var wide := track.wall_at(distance) - 0.8
 		lateral = clampf(lateral, -wide, wide)
 	_steer_height(delta, (_level - height) / 1.2)
@@ -100,13 +107,16 @@ func _process(real_delta: float) -> void:
 	var frame := track.frame_at(distance).translated_local(Vector3(lateral, height, 0))
 	frame.basis = frame.basis * Basis(Vector3.RIGHT, atan(track.slope_at(distance)))
 	global_transform = frame
-	_animate(_model, delta, -_lean)
+	_drift_step(delta)
+	_animate(_model, delta, drift_angle - _lean)
+	_show_size(_model)
+	_look.drift(drift_angle, delta, Drift.COLORS[1])
 	_use_item(delta)
 
 
 ## Gute Gegner kennen die Abkürzungen. Über Lücken und durch tiefen Boden fahren sie nur mit Schub.
 func _look_for_cut() -> void:
-	if mode != Ride.CAR or spin_left > 0.0 or finish_place > 0:
+	if mode != Ride.CAR or spin_left > 0.0 or finish_place > 0 or gps_left > 0.0 or rocket_left > 0.0:
 		return
 	for way in race.track.cuts:
 		var ahead := way.from - fposmod(distance, race.track.length)
@@ -140,6 +150,20 @@ func _ride_cut(delta: float) -> void:
 	frame.origin = _cut_start.lerp(frame.origin, smoothstep(0.0, 14.0, cut_s))
 	global_transform = frame
 	_animate(_model, delta)
+	_show_size(_model)
+
+
+## Lange Kurven driften die Gegner auch. Je besser sie sind, desto öfter springt am Ende ein Schub heraus.
+func _drift_step(delta: float) -> void:
+	var bend := race.track.bend_at(distance + 2.0)
+	var on := absf(bend) > 0.022 and speed > 13.0 and mode == Ride.CAR and spin_left <= 0.0 and gps_left <= 0.0 and rocket_left <= 0.0
+	drift_angle = lerpf(drift_angle, signf(bend) * 0.38 if on and _drift_time > 0.3 else 0.0, 1.0 - exp(-5.0 * delta))
+	if on:
+		_drift_time += delta
+		return
+	if _drift_time > 1.2 and spin_left <= 0.0 and mode == Ride.CAR and randf() < skill.dodge * 0.6:
+		kick(clampf(_drift_time * 0.35, 0.4, 1.0))
+	_drift_time = 0.0
 
 
 func _choose_lane() -> float:
@@ -153,7 +177,7 @@ func _choose_lane() -> float:
 	if ride:
 		limit = track.wall_at(distance + 5.0) - 1.6
 		lane = _choose_flight(ride, here, lane)
-	if item == Items.NONE:
+	if item_next == Items.NONE:
 		for row: float in track.spec.rows:
 			var ahead := fposmod(row * track.length - here, track.length)
 			if ahead < 32.0:
@@ -164,17 +188,14 @@ func _choose_lane() -> float:
 		for pad: Vector2 in track.spec.pads:
 			if ride == null and fposmod(pad.x * track.length - here, track.length) < 26.0:
 				lane = pad.y
-	# Karts und Schleim direkt voraus umfahren.
+	# Karts, Öl und Dynamit direkt voraus umfahren.
 	for other in race.racers:
 		var ahead := other.distance - distance
 		if other != self and ahead > 0.5 and ahead < 9.0 and other.speed < speed + 1.0 and absf(other.lateral - lane) < 1.9:
 			lane = other.lateral + (2.4 if lane >= other.lateral else -2.4)
-	for shot: ItemShot in race.shots.values():
-		if shot.type not in [Items.SLIME, Items.FROST] or not shot.landed or randf() > skill.dodge:
-			continue
-		var wide := 2.2 if shot.type == Items.SLIME else 4.0
-		if fposmod(shot.offset - here, track.length) < 24.0 and absf(shot.lateral - lane) < wide:
-			lane = shot.lateral + (wide + 0.6) * (1.0 if lane >= shot.lateral else -1.0)
+	for spot in race.dangers_on_road(self, 24.0):
+		if randf() < skill.dodge and absf(spot.x - lane) < spot.y:
+			lane = spot.x + (spot.y + 0.4) * (1.0 if lane >= spot.x else -1.0)
 	if ride == null:
 		lane = race.hazards.free_lane(self, lane, limit, 0.55 + skill.dodge * 0.45)
 	return clampf(lane, -limit, limit)
@@ -204,7 +225,7 @@ func _use_item(delta: float) -> void:
 		_item_wait = randf_range(skill.item.x, skill.item.y)
 		return
 	_item_wait -= delta
-	if _item_wait > 0.0 or spin_left > 0.0 or finish_place > 0:
+	if _item_wait > 0.0 or spin_left > 0.0 or finish_place > 0 or untouchable() or not race.can_drive(self):
 		return
 	if item == Items.GLOVE:
 		# Zuschlagen lohnt nur, wenn jemand in Reichweite fährt.
@@ -212,22 +233,44 @@ func _use_item(delta: float) -> void:
 		if foe:
 			var to := (foe.global_position - global_position) * Vector3(1, 0, 1)
 			race.throw_item(self, item, global_position + Vector3.UP, to.normalized().rotated(Vector3.UP, randf_range(-1.0, 1.0) * skill.miss) * 10.0)
-			item = Items.NONE
+			_spent()
 		elif _item_wait < -10.0:
-			item = Items.NONE
+			_spent()
 		return
 	if Items.is_throwable(item):
-		var back := item == Items.SLIME or (item == Items.FROST and id % 2 == 0) or race.place_of(self) == 1
+		var back := race.place_of(self) == 1
 		var target := race.next_racer(self, back, true)
 		var dir := global_basis.z if back else -global_basis.z
-		if target and item != Items.SLIME and not (back and item == Items.FROST):
+		if target:
 			var to := target.global_position - global_position
 			if to.length() < 45.0:
 				dir = Vector3(to.x, 0, to.z).normalized()
-			elif skill.miss < 0.3 and _item_wait > -4.0 and item != Items.SEEKER:
+			elif skill.miss < 0.3 and _item_wait > -4.0:
 				return # Lieber warten, bis jemand in Reichweite ist.
 		dir = dir.rotated(Vector3.UP, randf_range(-1.0, 1.0) * skill.miss)
-		race.throw_item(self, item, global_position + Vector3.UP, Items.throw_velocity((dir + Vector3.UP * 0.2).normalized(), self))
-	else:
-		Items.use(item, self)
-	item = Items.NONE
+		race.throw_item(self, item, global_position + Vector3.UP, Items.throw_velocity((dir + Vector3.UP * 0.2).normalized(), self, Items.power(item)))
+		_spent()
+	elif (_is_good_moment() or _item_wait < -8.0) and Items.use(item, self):
+		_spent()
+
+
+func _spent() -> void:
+	spend()
+	_item_wait = randf_range(skill.item.x, skill.item.y) * 0.6
+
+
+## Öl lohnt sich nur mit jemandem dahinter, die Wolke nur in der Nähe anderer, die Blase bei Gefahr oder als Vorsorge.
+func _is_good_moment() -> bool:
+	match item:
+		Items.OIL:
+			var chaser := race.next_racer(self, true, true)
+			return chaser != null and distance - chaser.distance < 25.0
+		Items.CLOUD:
+			return race.nearest_foe(self, StormCloud.RADIUS * 0.8) != null
+		Items.ROCKET, Items.HOMING:
+			return race.place_of(self) > 1
+		Items.TURBO, Items.TRIPLE:
+			return boost_left <= 0.0 and mode == Ride.CAR and absf(race.track.bend_at(distance + 12.0)) < 0.03
+		Items.SHIELD:
+			return _item_wait < -4.0 or not DangerWatch.dangers(race, self).is_empty()
+	return true

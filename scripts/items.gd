@@ -1,31 +1,56 @@
 class_name Items
-## Alle Items: Aussehen, Auswahl nach Platzierung und Wurfgeschwindigkeit.
+## Alle Items: Nummern, Namen, Auswahl nach Platzierung, Wirkung beim Einsetzen und Wurf.
 
 const NONE := -1
-const ROLLER := 0   ## rollt geradeaus und prallt an Banden ab
-const SEEKER := 1   ## verfolgt den Nächsten in Wurfrichtung
-const SLIME := 2    ## bleibt liegen, wer hineinfährt, dreht sich
-const BOMB := 3     ## explodiert kurz nach der Landung
-const TURBO := 4    ## Schub
-const SHIELD := 5   ## schützt vor Treffern
-const FROST := 6    ## Eisfläche, auf der man geradeaus rutscht
-const WHIRL := 7    ## Wirbelwind, zieht in Schlangenlinien über die Strecke und hebt jeden hoch
-const MAGNET := 8   ## zieht einen zum Vordermann
-const GLOVE := 9    ## Boxhandschuh, schlägt einmal zu und stößt zur Seite
+const ROCKET := 0    ## das Fahrzeug wird zur Rakete und holt von selbst auf, hinten stärker als vorne
+const HOMING := 1    ## Homing-Rocket, fliegt immer zum Ersten und explodiert dort
+const RAINBOW := 2   ## 7 Sekunden unverwundbar und schneller, Berührung lähmt andere
+const TURBO := 3     ## ein Schub
+const TRIPLE := 4    ## drei Schübe
+const MAGNET := 5    ## klaut einem zufälligen Fahrer das Item
+const GPS := 6       ## fährt 5 Sekunden von selbst
+const BOWLING := 7   ## rollt geradeaus und prallt bis zu neunmal ab
+const DYNAMITE := 8  ## fliegt weit, explodiert 1,5 Sekunden nach dem Aufprall oder sofort bei einem Treffer
+const SHIELD := 9    ## fängt den nächsten Treffer ab
+const GLOVE := 10    ## Boxhandschuh, schlägt einmal zu und stößt zur Seite
+const CLOUD := 11    ## Gewitterwolke, nach 2 Sekunden schrumpfen alle im Umkreis
+const OIL := 12      ## Ölspur hinter dem Fahrzeug
 
-const NAMES: Array[String] = ["Rollkugel", "Suchdrohne", "Schleim", "Knallfrucht", "Turbo", "Schutzblase", "Frostkugel", "Wirbelwind", "Magnet", "Boxhandschuh"]
-## Gewichte für vorne und hinten im Feld: Führende bekommen Abwehr, Letzte Aufholhilfe.
-const FRONT: Array[float] = [3, 0.5, 5, 1, 0.5, 2, 3.5, 0.5, 0, 2]
-const BACK: Array[float] = [2, 3.5, 0.5, 2, 4.5, 1.5, 1, 2.5, 4, 2]
+## Trefferarten, die kein Item sind. Sie sind für Gefahren auf der Strecke da:
+## kleben und kreiseln, auf Eis rutschen, hochgewirbelt werden.
+const SLIME := 20
+const FROST := 21
+const WHIRL := 22
+
+const NAMES: Array[String] = ["Rakete", "Homing-Rocket", "Regenbogen", "Turbo", "Dreifach-Turbo", "Magnet", "GPS", "Bowlingkugel",
+	"Dynamit", "Schutzblase", "Boxhandschuh", "Gewitterwolke", "Ölspur"]
+const HAZARD_NAMES: Dictionary[int, String] = {SLIME: "Schleim", FROST: "Eis", WHIRL: "Wirbelwind"}
+## Gewichte für den Ersten und den Letzten, dazwischen wird gemischt: Vorne gibt es Abwehr, hinten Aufholhilfe.
+const FRONT: Array[float] = [0, 0, 0, 2, 0.4, 1.5, 0.8, 3, 2.5, 3.5, 2, 0.4, 3.5]
+const BACK: Array[float] = [4, 2, 2.8, 1.8, 3.5, 1.2, 1.8, 1.5, 1.5, 0.6, 1.5, 2, 0.4]
+const TRIPLE_USES := 3
 const THROW_SPEED := 17.0
 const GRAVITY := 20.0
-## Leuchtspur beim Wurf
-const COLORS: Array[Color] = [Color(0.3, 1, 0.45), Color(1, 0.35, 0.35), Color(0.8, 0.45, 1), Color(1, 0.65, 0.15), Color(1, 0.85, 0.2), Color(0.5, 0.95, 1),
-	Color(0.6, 0.9, 1), Color(0.85, 0.9, 1), Color(1, 0.3, 0.4), Color(1, 0.35, 0.3)]
+## Leuchtspur, Rand im Blickfeld und Warnschild
+const COLORS: Array[Color] = [Color("ff5a2e"), Color("ff2e3c"), Color("ff7ae0"), Color("ffc83a"), Color("ffc83a"), Color("ff5a6a"), Color("3fd2ff"),
+	Color("5a7dff"), Color("ff9a1e"), Color("7fe9ff"), Color("ff3a44"), Color("b9a4ff"), Color("6a5a8c")]
+const HAZARD_COLORS: Dictionary[int, Color] = {SLIME: Color("c668ff"), FROST: Color("a8ecff"), WHIRL: Color("d8f2ff")}
 
 
 static func mesh(type: int) -> ArrayMesh:
 	return ItemModels.mesh(type)
+
+
+static func is_known(type: int) -> bool:
+	return (type >= 0 and type < NAMES.size()) or HAZARD_NAMES.has(type)
+
+
+static func title(type: int) -> String:
+	return HAZARD_NAMES[type] if HAZARD_NAMES.has(type) else (NAMES[type] if is_known(type) else "")
+
+
+static func color(type: int) -> Color:
+	return HAZARD_COLORS[type] if HAZARD_COLORS.has(type) else (COLORS[type] if is_known(type) else Color.WHITE)
 
 
 static func roll(place: int, racers: int) -> int:
@@ -36,17 +61,45 @@ static func roll(place: int, racers: int) -> int:
 	return RandomNumberGenerator.new().rand_weighted(weights)
 
 
+static func uses_of(type: int) -> int:
+	return TRIPLE_USES if type == TRIPLE else (0 if type == NONE else 1)
+
+
+## Wird gezielt geworfen. Alles andere wirkt sofort.
 static func is_throwable(type: int) -> bool:
-	return type in [ROLLER, SEEKER, SLIME, BOMB, FROST, WHIRL, GLOVE]
+	return type in [BOWLING, DYNAMITE, GLOVE]
 
 
-static func use(type: int, racer: Racer) -> void:
-	if type == TURBO:
-		racer.boost()
-	elif type == SHIELD:
-		racer.shield()
-	elif type == MAGNET:
-		racer.pull()
+## Fliegt als ItemShot durch die Welt.
+static func is_shot(type: int) -> bool:
+	return is_throwable(type) or type == HOMING
+
+
+## Wurfkraft im Vergleich zum normalen Wurf
+static func power(type: int) -> float:
+	return 1.45 if type == DYNAMITE else 1.0
+
+
+## Setzt ein Item ein, das nicht gezielt wird. false: Es ging gerade nicht, das Item bleibt.
+static func use(type: int, racer: Racer) -> bool:
+	match type:
+		ROCKET:
+			racer.start_rocket()
+		HOMING:
+			racer.race.throw_item(racer, HOMING, racer.global_transform * Vector3(0, 1.6, -0.6), -racer.global_basis.z * 10.0)
+		RAINBOW:
+			racer.start_rainbow()
+		TURBO, TRIPLE:
+			racer.boost()
+		MAGNET:
+			return racer.race.steal_item(racer)
+		GPS:
+			racer.start_gps()
+		SHIELD:
+			racer.shield()
+		CLOUD, OIL:
+			racer.race.release_item(racer, type)
+	return true
 
 
 ## Nach vorne kommt das eigene Tempo dazu, nach hinten nicht: so landet das Item

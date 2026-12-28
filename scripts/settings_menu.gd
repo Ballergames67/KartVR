@@ -1,7 +1,7 @@
 class_name SettingsMenu
 extends Node3D
 ## Alle Menüs auf einer Tafel im Raum: Hauptmenü, Streckenwahl, Garage, Lobby, Ergebnis, Einstellungen.
-## Bedienen: mit der starken Hand zeigen, Trigger drücken. Pause: Menü-Taste, B oder Y.
+## Bedienen: mit der starken Hand zeigen, Trigger drücken. Pause: Menü-Taste. B und Y schließen die Tafel nur, im Rennen driften sie.
 ## Am Desktop: Maus nicht nötig, Pfeiltasten und Enter; Adressen lassen sich auch tippen.
 ## Aussehen und Bewegung kommen aus UiKit, die 3D-Bühne vor der Tafel aus UiStage.
 
@@ -805,7 +805,7 @@ func _process(delta: float) -> void:
 	for hand in [kart.left_hand, kart.right_hand]:
 		hand.visible = hand.get_has_tracking_data()
 	var toggle := kart.left_hand.is_button_pressed("menu_button") \
-		or kart.left_hand.is_button_pressed("by_button") or kart.right_hand.is_button_pressed("by_button")
+		or (is_open and (kart.left_hand.is_button_pressed("by_button") or kart.right_hand.is_button_pressed("by_button")))
 	if toggle and not _toggle_down:
 		_toggle()
 	_toggle_down = toggle

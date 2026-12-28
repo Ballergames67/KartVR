@@ -97,6 +97,12 @@ func dust(strength: float, color := Color("ffd46a")) -> void:
 	_bits.emit(global_transform * Vector3(side, 0.08, 0.85), global_basis * Vector3(side * 1.5, 1.2 + randf(), 2.0 + randf() * 2.0), 0.45, 0.4, color)
 
 
+## Funken vom Hinterrad beim Driften, die Farbe zeigt die Ladung.
+func drift(angle: float, _delta: float, color := Drift.COLORS[0]) -> void:
+	if absf(angle) > 0.1:
+		dust(1.0, color)
+
+
 func _process(delta: float) -> void:
 	_clock += delta
 	if _shield_time >= 0.0:

@@ -25,6 +25,7 @@ var hazards: Hazards
 var racers: Array[Racer] = []
 var boxes: Array[ItemBox] = []
 var shots: Dictionary[String, ItemShot] = {}
+var oils: Array[OilTrail] = []
 ## Wartet, bis alle Mitspieler geladen haben.
 var waiting := false
 var countdown := 3.99
@@ -245,6 +246,7 @@ func _process(delta: float) -> void:
 	else:
 		race_time += delta
 	_push_apart(delta)
+	_check_contacts()
 	if Net.is_host() and not over:
 		for racer in racers:
 			if racer.finish_place == 0 and racer.distance >= laps * track.length:
@@ -381,8 +383,125 @@ func give_item(racer: Racer) -> void:
 	var type := Items.roll(place_of(racer), racers.size())
 	if racer.id > 0:
 		Net.give_item(racer.id, type)
-	elif racer.item == Items.NONE:
-		racer.item = type
+	else:
+		racer.give(type)
+
+
+## Der Führende unter denen, die noch fahren. null, wenn alle im Ziel sind.
+func first_racer() -> Racer:
+	var best: Racer
+	for racer in racers:
+		if racer.finish_place == 0 and (best == null or racer.distance > best.distance):
+			best = racer
+	return best
+
+
+## Wer eine Rakete oder einen Regenbogenfahrer berührt, bleibt kurz stehen. Entscheidet der Host.
+func _check_contacts() -> void:
+	if not Net.is_host():
+		return
+	for racer in racers:
+		if not racer.untouchable():
+			continue
+		for other in racers:
+			if other != racer and not same_team(racer, other) and not other.untouchable() and other.spin_left <= 0.0 and other.safe_left <= 0.0 \
+					and other.global_position.distance_to(racer.global_position) < 2.1:
+				Net.hit(other.id, racer.id, Items.ROCKET if racer.rocket_left > 0.0 else Items.RAINBOW)
+
+
+# --- Wolke, Öl, Magnet ---
+
+func release_item(racer: Racer, type: int) -> void:
+	Net.release_item(racer.id, type)
+
+
+func show_release(id: int, type: int) -> void:
+	var racer := find_racer(id)
+	if racer == null:
+		return
+	var close := racer.global_position.distance_to(kart.global_position) < 40.0
+	if type == Items.CLOUD:
+		var cloud := StormCloud.new()
+		add_child(cloud)
+		cloud.start(self, racer)
+		if close:
+			Sounds.play(self, "storm", -10.0)
+	elif type == Items.OIL:
+		var oil := OilTrail.new()
+		oils.append(oil)
+		oil.tree_exited.connect(func() -> void: oils.erase(oil))
+		add_child(oil)
+		oil.start(self, racer)
+		if close:
+			Sounds.play(self, "splash", -14.0)
+
+
+## Fährt gerade durch fremdes Öl?
+func is_oily(racer: Racer) -> bool:
+	return oils.any(func(oil: OilTrail) -> bool: return oil.catches(racer))
+
+
+## Was vor dem Fahrer auf der Straße liegt: Meter rechts der Mitte und nötiger Abstand.
+func dangers_on_road(racer: Racer, reach: float) -> Array[Vector2]:
+	var found: Array[Vector2] = []
+	for oil in oils:
+		found.append_array(oil.spots_ahead(racer, reach))
+	for shot: ItemShot in shots.values():
+		if shot.type == Items.DYNAMITE and shot.landed and fposmod(shot.offset - racer.distance, track.length) < reach:
+			found.append(Vector2(shot.lateral, 5.0))
+	return found
+
+
+## Wem der Magnet etwas wegnehmen könnte
+func _with_items(thief: Racer) -> Array[Racer]:
+	return racers.filter(func(r: Racer) -> bool: return r != thief and r.item != Items.NONE and r.finish_place == 0 and not same_team(thief, r))
+
+
+## false, wenn gerade niemand ein Item trägt. Dann bleibt der Magnet.
+func steal_item(thief: Racer) -> bool:
+	if _with_items(thief).is_empty():
+		if thief == kart:
+			say("Niemand hat\nein Item", 1.2)
+		return false
+	# Erst im nächsten Schritt, dann ist der Magnet schon weg und sein Platz frei.
+	Net.ask_theft.call_deferred(thief.id)
+	return true
+
+
+func pick_victim(thief_id: int) -> Racer:
+	var thief := find_racer(thief_id)
+	return _with_items(thief).pick_random() if thief else null
+
+
+func lose_item(racer: Racer) -> void:
+	if racer == kart:
+		kart.hands.lose()
+	else:
+		racer.drop_item()
+
+
+func show_theft(victim_id: int, thief_id: int, type: int, uses: int) -> void:
+	var victim := find_racer(victim_id)
+	var thief := find_racer(thief_id)
+	if victim == null or thief == null:
+		return
+	if type == Items.NONE:
+		if thief == kart:
+			say("Nichts erwischt", 1.2)
+		return
+	var beam := PullBeam.new()
+	add_child(beam)
+	beam.start(thief, victim, type)
+	if thief == kart:
+		kart.hands.receive(type, uses)
+		say("GEKLAUT!\n%s von %s" % [Items.title(type), victim.title], 1.5)
+		Sounds.play(self, "pull", -10.0)
+	else:
+		thief.give(type, uses)
+		if victim == kart:
+			say("BEKLAUT!\n%s ist weg" % Items.title(type), 1.5)
+			Sounds.play(self, "pull", -10.0)
+			kart.rumble(0.5, 0.3)
 
 
 func throw_item(racer: Racer, type: int, from: Vector3, velocity: Vector3) -> void:
@@ -416,15 +535,17 @@ func apply_hit(victim_id: int, thrower_id: int, type: int) -> void:
 	var victim := find_racer(victim_id)
 	if victim == null:
 		return
-	if victim.shield_left > 0.0 and victim == kart:
+	if type == Items.CLOUD:
+		StormCloud.strike(self, victim)
+	if victim.shield_left > 0.0 and victim == kart and not kart.untouchable():
 		say("Abgewehrt!", 1.0)
 		Sounds.play(self, "item")
 	var thrower := find_racer(thrower_id)
 	if not victim.take_hit(type, thrower):
 		return
 	if victim == kart:
-		say("GETROFFEN!\n%s" % Items.NAMES[type], 1.3)
-		Sounds.play(self, {Items.FROST: "ice", Items.WHIRL: "whirl", Items.GLOVE: "punch"}.get(type, "hit"))
+		say("GETROFFEN!\n%s" % Items.title(type), 1.3)
+		Sounds.play(self, {Items.FROST: "ice", Items.WHIRL: "whirl", Items.GLOVE: "punch", Items.CLOUD: "thunder"}.get(type, "hit"))
 	elif thrower_id == kart.id:
 		say("Treffer!\n%s" % victim.title)
 		Sounds.play(self, "ready")

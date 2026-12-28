@@ -48,13 +48,22 @@ const BANK: Array[float] = [0.0, 0.1, 0.04, 0.07]
 ## Wie viele Bilder weit die Straße in Fahrtrichtung weichgezeichnet wird. Verhindert Flimmern bei hohem Tempo.
 const ROAD_BLUR: Array[float] = [0.0, 1.3, 2.1]
 
-## Richtung, in die das Kart rollt. Auf Eis folgt sie dem Lenken nur träge.
+## So viel vom Driftwinkel dreht die Sicht mit, je Komfortstufe. Den Rest zeigt nur die Karosserie.
+const DRIFT_VIEW: Array[float] = [0.6, 0.35, 0.2]
+## Wie fest die Reifen greifen: normal, auf Eis, im Öl
+const GRIP := 60.0
+const ICE_GRIP := 0.8
+const OIL_GRIP := 1.6
+
+var drift := Drift.new()
+var danger: DangerWatch
+var _drift_level := 0
+var _grip := GRIP
+var _skid: AudioStreamPlayer
+## Richtung, in die das Kart rollt. Auf Eis und Öl folgt sie dem Lenken nur träge, beim Driften zeigt sie weiter nach außen.
 var _heading := Vector3.FORWARD
 var _fade: MeshInstance3D
 var _dark := 0.0
-## GPS: so lange lenkt und fährt das Fahrzeug selbst
-var auto_left := 0.0
-var _auto_steer := 0.0
 
 
 func setup(p_race: Race, start_distance: float, start_lateral: float) -> void:
@@ -69,6 +78,9 @@ func setup(p_race: Race, start_distance: float, start_lateral: float) -> void:
 	rear = RearView.new()
 	add_child(rear)
 	rear.setup()
+	danger = DangerWatch.new()
+	add_child(danger)
+	danger.setup(self)
 	use_vehicle(vehicle)
 	for hand in [left_hand, right_hand]:
 		hand.get_node("Mesh").mesh = KartModel.glove(-1.0 if hand == left_hand else 1.0, color)
@@ -76,6 +88,10 @@ func setup(p_race: Race, start_distance: float, start_lateral: float) -> void:
 	_engine.stream = Sounds.stream("engine")
 	_engine.volume_db = -26.0
 	add_child(_engine)
+	_skid = AudioStreamPlayer.new()
+	_skid.stream = Sounds.stream("skid")
+	_skid.volume_db = -22.0
+	add_child(_skid)
 	yaw = global_rotation.y
 	_heading = forward()
 	_ride = global_position.y
@@ -97,6 +113,7 @@ func setup(p_race: Race, start_distance: float, start_lateral: float) -> void:
 ## Anzeige im Rennen, nicht zu sehen, solange das Menü offen ist.
 func show_hud(on: bool) -> void:
 	hud.visible = on
+	danger.visible = on
 	var mirror: bool = on and GameSettings.mirror and not race._mirror_off
 	rear.active = mirror
 	# Rückspiegel und Motorrad stünden sonst vor der Menütafel.
@@ -116,7 +133,8 @@ func use_vehicle(kind: int) -> void:
 	morph.attach(body, rig)
 	steering_wheel.set_bike(kind == 1, color)
 	hud.set_vehicle(kind)
-	for part: Node in [rig, hud, steering_wheel]:
+	danger.set_vehicle(kind)
+	for part: Node in [rig, hud, steering_wheel, danger]:
 		RearView.hide_from_mirror(part)
 
 
@@ -126,24 +144,6 @@ func _hit_camera() -> Camera3D:
 
 func strong_hand() -> XRController3D:
 	return right_hand if GameSettings.strong_hand_right else left_hand
-
-
-## Lenkeinschlag von -1 bis 1, vom Fahrer oder vom GPS.
-func steering() -> float:
-	return _auto_steer if auto_left > 0.0 else steering_wheel.get_steering()
-
-
-## Das GPS zielt auf einen Punkt voraus, in der Kurve etwas weiter innen, und weicht Gefahren aus.
-func _drive_alone() -> void:
-	var track := race.track
-	var look := clampf(absf(speed) * 0.55, 5.0, 13.0)
-	var lane := clampf(-track.bend_at(distance + look) * 60.0, -track.road * 0.5, track.road * 0.5)
-	if track.ride_at(distance + look) == null:
-		lane = race.hazards.free_lane(self, lane, minf(track.road, track.wall_at(distance + look)) - 1.6, 1.0)
-	var target := cut._at(cut_s + look * 0.7) if cut else track.frame_at(distance + look) * Vector3(lane, 0, 0)
-	var goal := target - global_position
-	if goal.x * goal.x + goal.z * goal.z > 1.0:
-		_auto_steer = clampf(angle_difference(yaw, atan2(-goal.x, -goal.z)) * 3.2, -1.0, 1.0)
 
 
 func forward() -> Vector3:
@@ -166,6 +166,7 @@ func _darken(delta: float) -> void:
 
 func fall(push: Vector3) -> void:
 	super(push)
+	drift.reset()
 	rumble(0.6, 0.5)
 	Sounds.play(self, "fall")
 
@@ -177,6 +178,7 @@ func _back_on_track() -> void:
 	_ride = global_position.y
 	_climb = 0.0
 	_heading = forward()
+	_grip = GRIP
 	race.say("ABGESTÜRZT!", 1.4)
 
 
@@ -199,16 +201,18 @@ func _tilt() -> float:
 
 ## Neigung des Fahrzeugs gegenüber der Sicht, gedreht um das Lenkrad, damit die Hände am Griff bleiben.
 func body_tilt() -> Transform3D:
-	_bank = lerpf(_bank, steering() * BANK[mode], 0.08)
+	_bank = lerpf(_bank, steering_wheel.get_steering() * BANK[mode], 0.08)
 	_lift_tilt = lerpf(_lift_tilt, clampf(rise * 0.012, -0.08, 0.08) if mode != Ride.CAR else 0.0, 0.08)
 	var lean := race.track.roll_at(distance) * forward().dot(-race.track.frame_at(distance).basis.z) if not race.track.loop_at(distance) else 0.0
-	var turn := Basis(Vector3.BACK, _bank + lean) * Basis(Vector3.RIGHT, _pitch - (global_basis.get_euler().x if not race.track.loop_at(distance) else 0.0) + _lift_tilt)
+	var turn := Basis(Vector3.UP, drift_angle * 0.6) * Basis(Vector3.BACK, _bank + lean) \
+		* Basis(Vector3.RIGHT, _pitch - (global_basis.orthonormalized().get_euler().x if not race.track.loop_at(distance) else 0.0) + _lift_tilt)
 	return Transform3D(turn, steering_wheel.position - turn * steering_wheel.position)
 
 
 func take_hit(type := Items.NONE, from: Racer = null) -> bool:
 	var counted := super(type, from)
 	if counted:
+		drift.reset()
 		rumble(1.0, 0.4)
 	return counted
 
@@ -218,6 +222,42 @@ func boost(seconds := BOOST_TIME) -> void:
 		Sounds.play(self, "boost", -12.0)
 		rumble(0.5, 0.2)
 	super(seconds)
+
+
+func kick(seconds: float) -> void:
+	super(seconds)
+	Sounds.play(self, "boost", -17.0)
+	rumble(0.35, 0.15)
+
+
+func start_rocket() -> void:
+	super()
+	drift.reset()
+	Sounds.play(self, "rocket", -8.0)
+	rumble(0.8, 0.5)
+	race.say("RAKETE!\nfährt von selbst", 1.4)
+
+
+func start_rainbow() -> void:
+	super()
+	Sounds.play(self, "rainbow", -10.0)
+	rumble(0.4, 0.3)
+
+
+func start_gps() -> void:
+	super()
+	drift.reset()
+	Sounds.play(self, "ready")
+	race.say("GPS!\nfährt von selbst", 1.4)
+
+
+func _on_draft() -> void:
+	race.say("WINDSCHATTEN!", 1.0)
+
+
+## GPS oder Rakete lenkt.
+func is_piloted() -> bool:
+	return (gps_left > 0.0 or rocket_left > 0.0) and spin_left <= 0.0 and race.can_drive(self)
 
 
 func _on_ring(ride: Ride, index: int) -> void:
@@ -254,13 +294,6 @@ func shield() -> void:
 	Sounds.play(self, "item")
 
 
-func pull() -> void:
-	super()
-	if pull_left > 0.0:
-		Sounds.play(self, "pull", -10.0)
-		rumble(0.4, 0.4)
-
-
 func rumble(strength: float, seconds: float) -> void:
 	for hand in [left_hand, right_hand]:
 		hand.trigger_haptic_pulse("haptic", 0.0, strength, seconds, 0.0)
@@ -276,9 +309,6 @@ func _process(real_delta: float) -> void:
 	steering_wheel.update(delta, hands.holding_hand)
 	steering_wheel.keyboard_lift = _key(KEY_R, KEY_PAGEUP) - _key(KEY_F, KEY_PAGEDOWN)
 	steering_wheel.update_lift(delta, mode == Ride.PLANE or mode == Ride.SUB)
-	auto_left = maxf(0.0, auto_left - delta)
-	if auto_left > 0.0:
-		_drive_alone()
 	rig.steer = -steering_wheel.angle / steering_wheel.max_angle
 	_darken(delta)
 	if fall_left > 0.0:
@@ -297,7 +327,11 @@ func _process(real_delta: float) -> void:
 	_look.transform = tilt
 	_show_shadow()
 	_shadow.transform = tilt * Toon.at(0, 0.075, 0, Vector3.ZERO, Vector3(0.95, 1, 1.3))
+	body.visible = rocket_left <= 0.0
 	body.transform = tilt * Transform3D(Basis.from_euler(Vector3(sin(t * 19.0) * 0.05, sin(t * 13.0) * 0.12, sin(t * 23.0) * 0.09) * t * SHAKE[GameSettings.comfort]))
+	_show_drift(delta)
+	_shrink_view()
+	danger.update(delta)
 	_comfort.update(self, delta)
 	RenderingServer.global_shader_parameter_set("road_blur", absf(speed) / 72.0 * ROAD_BLUR[GameSettings.comfort])
 	_check_direction(delta)
@@ -313,9 +347,6 @@ func _update_speed(delta: float) -> void:
 	for hand in [left_hand, right_hand]:
 		if hand.is_button_pressed("ax_button"):
 			brake = 1.0
-	if auto_left > 0.0:
-		gas = 1.0
-		brake = 0.0
 	if not race.can_drive(self):
 		gas = 0.0
 		brake = 0.0
@@ -324,20 +355,18 @@ func _update_speed(delta: float) -> void:
 	if spin_left > 0.0:
 		# Eis nimmt kaum Tempo weg, der Schlag nur etwas, alles andere bremst bis zum Stand.
 		speed = move_toward(speed, 10.0 if hit_type == Items.GLOVE and speed > 10.0 else 0.0, (3.0 if hit_type == Items.FROST else 24.0) * delta)
-	elif pull_left > 0.0:
-		speed = move_toward(speed, PULL_SPEED, 20.0 * delta)
-		if brake > 0.5:
-			pull_left = 0.0
+	elif rocket_left > 0.0 and is_piloted():
+		speed = move_toward(speed, minf(rocket_pace(), Autopilot.top_speed(self, _turn_limit())), 30.0 * delta)
 	elif boost_left > 0.0:
-		speed = move_toward(speed, boost_speed, 22.0 * delta)
+		speed = move_toward(speed, boost_speed * minf(pace_factor(), 1.0), 22.0 * delta)
+	elif gps_left > 0.0 and is_piloted():
+		speed = move_toward(speed, minf(_top(), Autopilot.top_speed(self, _turn_limit())), 14.0 * delta)
 	elif brake > 0.05:
 		speed = move_toward(speed, -reverse_speed * (brake if speed <= 0.0 else 1.0), (braking if speed > 0.0 else _specs.acceleration) * delta)
+	elif kick_left > 0.0 and not (cut and cut.kind == Cut.MUD):
+		speed = move_toward(speed, KICK_SPEED * minf(pace_factor(), 1.0), 16.0 * delta)
 	else:
-		var top: float = grass_speed if absf(lateral) > race.track.road + 0.5 else _specs.top
-		if cut:
-			top = Cut.MUD_SPEED if cut.kind == Cut.MUD else _specs.top
-		if mode != Ride.CAR:
-			top = Ride.TOP[mode] * _specs.top / VEHICLES[0].top
+		var top := _top()
 		var target := top * gas if gas > 0.05 else 0.0
 		var rate: float = _specs.acceleration if target > speed else coasting
 		if speed > top:
@@ -345,26 +374,122 @@ func _update_speed(delta: float) -> void:
 		speed = move_toward(speed, target, rate * delta)
 
 
-func _move(delta: float) -> void:
-	var track := race.track
+func _top() -> float:
+	var top: float = grass_speed if absf(lateral) > race.track.road + 0.5 else _specs.top
+	if cut:
+		top = Cut.MUD_SPEED if cut.kind == Cut.MUD else _specs.top
+	if mode != Ride.CAR:
+		top = Ride.TOP[mode] * _specs.top / VEHICLES[0].top
+	return top * pace_factor()
+
+
+## Schnellste Drehung der Sicht, Radiant pro Sekunde
+func _turn_limit() -> float:
+	return deg_to_rad(TURN_LIMIT[GameSettings.comfort])
+
+
+## Lenken, Driften und Rutschen: dreht das Fahrzeug und legt fest, wohin es rollt.
+func _steer(delta: float) -> void:
+	if is_piloted():
+		var aim := Autopilot.aim(self)
+		yaw = rotate_toward(yaw, aim, _turn_limit() * delta)
+		_heading = Basis(Vector3.UP, aim) * Vector3.FORWARD
+		_grip = 4.0
+		drift_angle = 0.0
+		return
 	# An der Bande mit Gas auch im Stand lenken, sonst steckt man frontal fest.
 	var rolling := maxf(absf(speed), 6.0 * _gas) if _at_wall else absf(speed)
 	var turn := minf(rolling / _specs.radius, _specs.grip / maxf(rolling, 1.0))
-	turn = minf(turn, deg_to_rad(TURN_LIMIT[GameSettings.comfort]))
-	yaw += steering() * turn * (-1.0 if speed < 0.0 else 1.0) * delta
+	turn = minf(turn, _turn_limit())
+	var steering := steering_wheel.get_steering()
+	var view := DRIFT_VIEW[GameSettings.comfort]
+	var before := drift.angle
+	var ended := drift.update(delta, _drift_pressed(), mode == Ride.CAR and spin_left <= 0.0 and not _at_wall and race.can_drive(self),
+		steering, speed, race.track.bend_at(distance))
+	if ended != Drift.RUNNING:
+		_end_drift(ended == Drift.DONE)
+	var change := steering * turn * (-1.0 if speed < 0.0 else 1.0) * (0.45 if oil_left > 0.0 else 1.0) * delta
+	if drift.side != 0:
+		change = drift.turn(steering) * turn * 1.15 * delta
+	# Auch im Drift dreht sich die Sicht nie schneller als erlaubt.
+	yaw += clampf(change + (drift.angle - before) * view, -_turn_limit() * delta, _turn_limit() * delta)
+	drift_angle = drift.angle * (1.0 - view)
 
-	var sliding := spin_left > 0.0 and hit_type == Items.FROST
-	_heading = _heading.slerp(forward(), 1.0 - exp(-0.8 * delta)).normalized() if sliding else forward()
+	if spin_left > 0.0 and hit_type == Items.FROST:
+		_grip = ICE_GRIP
+	elif oil_left > 0.0:
+		_grip = OIL_GRIP
+	else:
+		_grip = move_toward(_grip, GRIP, 25.0 * delta) # greift nach dem Rutschen ohne Ruck
+	var goal := Basis(Vector3.UP, -drift.angle * view) * forward()
+	_heading = goal if _grip >= GRIP else _heading.slerp(goal, 1.0 - exp(-_grip * delta)).normalized()
 
+
+## Im Looping und auf Abkürzungen wird nicht gedriftet, gesammelte Ladung zahlt sich vorher noch aus.
+func _stop_drift() -> void:
+	if drift.side != 0:
+		_end_drift(true)
+		drift.reset()
+	drift_angle = 0.0
+
+
+func _drift_pressed() -> bool:
+	return Input.is_physical_key_pressed(KEY_SHIFT) or left_hand.is_button_pressed("by_button") or right_hand.is_button_pressed("by_button")
+
+
+func _end_drift(clean: bool) -> void:
+	var seconds := drift.reward() if clean else 0.0
+	drift.charge = 0.0
+	if seconds > 0.0:
+		kick(seconds)
+	elif not clean and not _at_wall and spin_left <= 0.0:
+		# Überdreht: Das kostet Schwung.
+		speed *= 0.8
+		rumble(0.7, 0.25)
+
+
+## Reifenquietschen, Funken und ein Ruck in den Händen bei jeder neuen Stufe
+func _show_drift(delta: float) -> void:
+	var on := drift.side != 0
+	if _skid.playing != (on and GameSettings.sound):
+		_skid.playing = on and GameSettings.sound
+	_skid.pitch_scale = 0.9 + absf(drift.angle) * 0.35
+	var level := drift.level() if on else 0
+	if level > _drift_level:
+		Sounds.play(self, "ring", -20.0 + level * 2.0)
+		rumble(0.25 + 0.15 * level, 0.08)
+	_drift_level = level
+	if on:
+		_look.drift(drift.angle, delta, Drift.COLORS[level])
+
+
+## Vom Blitz geschrumpft: Das ganze Kart wird klein und mit ihm der Abstand der Augen. Dadurch wirkt die Strecke riesig.
+## Der Ursprung der Brille selbst bleibt unskaliert, die Größe übernimmt world_scale.
+func _shrink_view() -> void:
+	if absf(_size - 1.0) < 0.004:
+		_size = 1.0
+	global_basis = global_basis.orthonormalized().scaled_local(Vector3.ONE * _size)
+	var origin: XROrigin3D = $XROrigin3D
+	if is_equal_approx(origin.world_scale, _size):
+		return
+	origin.scale = Vector3.ONE / _size
+	origin.world_scale = _size
+	for hand in [left_hand, right_hand]:
+		hand.get_node("Mesh").scale = Vector3.ONE * _size
+
+
+func _move(delta: float) -> void:
+	var track := race.track
+	_steer(delta)
 	var before := track.locate_near(global_position, distance)
 	var pos := global_position + velocity() * delta + before.frame.basis.x * _shove_step(delta)
 	var spot := track.locate_near(pos, distance)
 	var limit := track.wall_at(spot.offset) - 0.8
-	_at_wall = absf(spot.lateral) > limit and not track.is_open(spot.offset, spot.lateral)
+	_at_wall = absf(spot.lateral) > limit and (is_piloted() or not track.is_open(spot.offset, spot.lateral))
 	if _at_wall:
 		var side := signf(spot.lateral)
 		var way := track.mouth_at(spot.offset, side)
-		if way and mode == Ride.CAR and speed > 0.0:
+		if way and not is_piloted() and mode == Ride.CAR and speed > 0.0:
 			var there := way.locate(pos)
 			if there.x > -5.0 and there.x < way.length * 0.5 and absf(there.y) < way.half_at(there.x) + 0.6:
 				distance += wrapf(spot.offset - before.offset, -track.length / 2.0, track.length / 2.0)
@@ -390,20 +515,25 @@ func _move(delta: float) -> void:
 	var slope := track.slope_at(spot.offset)
 	var climb := atan(slope) * forward().dot(-spot.frame.basis.z)
 	_pitch = lerpf(_pitch, climb, 1.0 - exp(-6.0 * delta))
-	_steer_height(delta, steering_wheel.lift)
+	_steer_height(delta, clampf(-height, -1.0, 1.0) if is_piloted() else steering_wheel.lift)
 	# In Steilkurven liegt die Straße außen höher.
 	var lean := track.roll_at(spot.offset)
 	pos.y = _smooth_height(spot.frame.origin.y + lateral * sin(lean) + height, slope * velocity().dot(-spot.frame.basis.z) + rise, delta)
 	global_transform = Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, _pitch if GameSettings.comfort == 0 else 0.0), pos)
-	if _over_edge():
+	if _over_edge() and not is_piloted():
 		fall(velocity() * 0.7 + spot.frame.basis.x * signf(lateral) * 3.0)
 
 
 ## Abkürzung: eigener schmaler Weg neben der Strecke.
 func _ride_cut(delta: float) -> void:
 	var track := race.track
-	var turn := minf(minf(absf(speed) / _specs.radius, _specs.grip / maxf(absf(speed), 1.0)), deg_to_rad(TURN_LIMIT[GameSettings.comfort]))
-	yaw += steering() * turn * (-1.0 if speed < 0.0 else 1.0) * delta
+	_stop_drift()
+	if is_piloted():
+		var goal := cut.frame_at(cut_s + 7.0).origin - global_position
+		yaw = rotate_toward(yaw, atan2(-goal.x, -goal.z), _turn_limit() * delta)
+	else:
+		var turn := minf(minf(absf(speed) / _specs.radius, _specs.grip / maxf(absf(speed), 1.0)), _turn_limit())
+		yaw += steering_wheel.get_steering() * turn * (-1.0 if speed < 0.0 else 1.0) * delta
 	_heading = forward()
 	_at_wall = false
 	var pos := global_position + velocity() * delta
@@ -420,9 +550,9 @@ func _ride_cut(delta: float) -> void:
 		return
 	var frame := cut.frame_at(cut_s)
 	if absf(there.y) > edge:
-		if cut.kind == Cut.MUD:
+		if cut.kind == Cut.MUD or is_piloted():
 			pos -= frame.basis.x * (there.y - signf(there.y) * edge)
-			speed = move_toward(speed, 0.0, 14.0 * delta)
+			speed = move_toward(speed, 0.0, 14.0 * delta * float(not is_piloted()))
 			rumble(0.3, 0.05)
 		else:
 			fall(velocity() * 0.6 + frame.basis.x * signf(there.y) * 3.0)
@@ -443,7 +573,9 @@ func _loop(delta: float) -> void:
 	var ahead := atan2(-flat.ahead.x, -flat.ahead.z)
 	speed = maxf(speed, LOOP_SPEED)
 	var turn := minf(speed / _specs.radius, _specs.grip / speed)
-	yaw += steering() * minf(turn, deg_to_rad(TURN_LIMIT[GameSettings.comfort])) * delta
+	_stop_drift()
+	if not is_piloted():
+		yaw += steering_wheel.get_steering() * minf(turn, _turn_limit()) * delta
 	# Zurück in Fahrtrichtung ziehen, damit niemand quer aus dem Looping kommt.
 	var off := clampf(angle_difference(ahead, yaw), -0.6, 0.6) * exp(-1.2 * delta)
 	yaw = ahead + off

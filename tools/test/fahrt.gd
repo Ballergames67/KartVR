@@ -19,7 +19,7 @@ func run(probe: Node, race: Race, id: String) -> void:
 	var last := kart.global_position
 	var last_time := 0.0
 	while Time.get_ticks_msec() - t0 < 1000.0 * float(probe.args.get("dauer", "24")) and kart.distance < race.track.length * 1.05:
-		kart.auto_left = 1.0
+		kart.gps_left = 1.0
 		await probe.get_tree().process_frame
 		var step := race.race_time - last_time
 		last_time = race.race_time

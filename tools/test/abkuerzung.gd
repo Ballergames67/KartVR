@@ -80,12 +80,12 @@ func _along(cut: Cut, turbo: bool) -> float:
 	var t0 := race.race_time
 	var boosted := false
 	while race.race_time - t0 < 30.0 and kart.distance < cut.to + 12.0:
-		kart.auto_left = 1.0
+		kart.gps_left = 1.0
 		if turbo and not boosted and kart.distance > cut.from:
 			boosted = true
 			kart.boost(1.6)
 		await tree.process_frame
-	kart.auto_left = 0.0
+	kart.gps_left = 0.0
 	return race.race_time - t0
 
 

@@ -1,17 +1,17 @@
 class_name ItemModels
 extends Node3D
-## Die zehn Items mit allen Bewegungen. Höchstens drei Zeichenaufrufe je Item, die Boxfaust im Flug vier.
+## Aussehen der Items und die Bewegung der geworfenen. Höchstens drei Zeichenaufrufe je Item, die Boxfaust im Flug vier.
 ## Ablauf: model(type) -> idle() -> throw() -> land() -> burst(). Danach meldet sich finished.
 
 signal finished
 
-const KINDS: Array[String] = ["rolle", "drohne", "schleim", "knall", "turbo", "blase", "frost", "wirbel", "magnet", "faust"]
-## Leuchtspur, Rand im Blickfeld, Schrift.
-const COLORS: Array[Color] = [Color("5dff7a"), Color("ff4a3a"), Color("c668ff"), Color("ff9a1e"), Color("ffc83a"), Color("7fe9ff"), Color("a8ecff"), Color("d8f2ff"), Color("ff5a6a"), Color("ff3a44")]
-## Kleinteile beim Fliegen und beim Zerplatzen.
-const BITS: Array[String] = ["platte", "schraube", "tropfen", "kern", "funke", "funke", "scherbe", "blatt", "funke", "stern"]
+## Modelle in der Reihenfolge der Itemnummern. Was nicht in models/items.res steckt, baut ItemShapes.
+const KINDS: Array[String] = ["rakete", "homing", "regenbogen", "item_turbo", "dreifach", "item_magnet", "gps", "bowling", "dynamit", "item_blase", "item_faust", "wolke", "oel"]
+## Kleinteile beim Fliegen und beim Zerplatzen
+const BITS: Dictionary[int, String] = {Items.HOMING: "funke", Items.BOWLING: "platte", Items.DYNAMITE: "funke", Items.GLOVE: "stern"}
 
 static var _whole: ArrayMesh
+static var _three: ArrayMesh
 
 var type := 0
 var _state := "idle"
@@ -46,18 +46,25 @@ static func part(kind: String) -> ArrayMesh:
 	return mesh
 
 
-## Nur das Aussehen, ein Zeichenaufruf: für Halter, Roulette und Bildchen.
+## Nur das Aussehen, ein Zeichenaufruf: für Halter, Roulette, Warnschild und Bildchen.
 static func mesh(kind: int) -> ArrayMesh:
-	if kind != 9:
-		return part("item_" + KINDS[kind])
-	if _whole == null:
-		_whole = Toon.combine([[part("item_faust"), Toon.at(0, 0, 0), null], [part("faust_vorn"), Toon.at(0, 0, 0.1), null]])
-	return _whole
+	match kind:
+		Items.GLOVE:
+			if _whole == null:
+				_whole = Toon.combine([[part("item_faust"), Toon.at(0, 0, 0), null], [part("faust_vorn"), Toon.at(0, 0, 0.1), null]])
+			return _whole
+		Items.TRIPLE:
+			if _three == null:
+				var one := part("item_turbo")
+				_three = Toon.combine([[one, Toon.at(0, 0.12, -0.12, Vector3.ZERO, Vector3.ONE * 0.72), null], [one, Toon.at(-0.27, -0.1, 0.12, Vector3(0, 0, 0.3), Vector3.ONE * 0.66), null],
+					[one, Toon.at(0.27, -0.1, 0.12, Vector3(0, 0, -0.3), Vector3.ONE * 0.66), null]])
+			return _three
+	return part(KINDS[kind]) if KINDS[kind].begins_with("item_") else ItemShapes.mesh(KINDS[kind])
 
 
 func _ready() -> void:
-	_body = _add(part("item_" + KINDS[type]), self)
-	if type == 9:
+	_body = _add(part("item_faust") if type == Items.GLOVE else mesh(type), self)
+	if type == Items.GLOVE:
 		_extra = _add(part("faust_vorn"), self)
 		_extra.position.z = 0.1
 		_spring = _add(part("feder"), self)
@@ -90,7 +97,7 @@ func throw() -> void:
 	_last = global_position
 	_need_bits()
 	_bits.gravity = 3.0
-	_bits.burst(global_position, 6, 2.0, 1.5, 0.5, 0.45, [COLORS[type]])
+	_bits.burst(global_position, 6, 2.0, 1.5, 0.5, 0.45, [Items.color(type)])
 
 
 ## Gelandet: federt ein, danach die Bewegung am Boden.
@@ -103,12 +110,12 @@ func land() -> void:
 	_bits.floor_y = global_position.y - 0.45
 	_bits.burst(global_position + Vector3.DOWN * 0.3, 10, 3.2, 2.6, 0.8, 0.6, [_bit_color()])
 	_body.rotation = Vector3.ZERO
-	if type == 2:
-		_body.mesh = part("pfuetze")
-	elif type == 6:
-		_body.mesh = part("eisfleck")
-	if type in [2, 6]:   # flach auf die Straße, egal wie hoch der Ursprung liegt
-		_body.position.y = -0.13 if type == 2 else -0.44
+
+
+## Die Kugel ist an der Bande abgeprallt.
+func bounce() -> void:
+	_need_bits()
+	_bits.burst(global_position, 8, 3.5, 2.5, 0.7, 0.5, [Color.WHITE, Items.color(type)], 0.4)
 
 
 ## Zerplatzt. where = Ort in der Welt, sonst dort, wo es gerade ist.
@@ -130,22 +137,20 @@ func burst(where := Vector3.INF) -> void:
 	_extra.visible = true
 	_extra.position = Vector3.ZERO
 	_extra.rotation = Vector3.ZERO
-	match type:
-		3:
-			_extra.mesh = part("boom")
-		9, 1:
-			_extra.mesh = part("pow")
-		_:
-			_extra.mesh = part("bit_ring")
+	_extra.mesh = part("boom" if explodes() else ("pow" if type == Items.GLOVE else "bit_ring"))
+
+
+func explodes() -> bool:
+	return type in [Items.HOMING, Items.DYNAMITE]
 
 
 func _bit_color() -> Color:
-	return COLORS[type] if type in [2, 4, 5, 8] else (Color("7ed04a") if type == 7 else Color.WHITE)
+	return Color("ffb040") if explodes() else Color.WHITE
 
 
 func _need_bits() -> void:
 	if _bits == null:
-		_bits = Bits.make("bit_" + BITS[type], 26, self)
+		_bits = Bits.make("bit_" + BITS.get(type, "funke"), 26, self)
 
 
 func _process(delta: float) -> void:
@@ -174,15 +179,8 @@ func _idle() -> void:
 	var breath := sin(_clock * 3.0)
 	_body.position = Vector3(0, breath * 0.04, 0)
 	_body.scale = Vector3(1.0 - breath * 0.02, 1.0 + breath * 0.03, 1.0 - breath * 0.02)
-	match type:
-		0:
-			_body.rotation = Vector3(_clock * 1.2, _clock * 0.7, 0)
-		1:
-			_body.rotation = Vector3(sin(_clock * 2.1) * 0.08, 0, sin(_clock * 1.7) * 0.12)
-		3:   # wackelt vor Wut
-			_body.rotation.z = sin(_clock * 21.0) * 0.05 * maxf(0.0, sin(_clock * 2.0))
-		9:
-			_extra.position = Vector3(0, _body.position.y, 0.1 - 0.05 * absf(breath))
+	if type == Items.GLOVE:
+		_extra.position = Vector3(0, _body.position.y, 0.1 - 0.05 * absf(breath))
 
 
 func _fly(delta: float) -> void:
@@ -190,22 +188,15 @@ func _fly(delta: float) -> void:
 	_body.scale = Vector3(1.0 / sqrt(stretch), 1.0 / sqrt(stretch), stretch)
 	_body.position = Vector3.ZERO
 	match type:
-		0, 6:
+		Items.BOWLING:
 			_body.rotation.x = -_since * 14.0
-		1:
-			_body.rotation = Vector3(-0.35 + sin(_since * 9.0) * 0.06, 0, sin(_since * 6.0) * 0.35)
-		2:
-			var wave := sin(_since * 17.0) * 0.22
-			_body.scale = Vector3(1.0 + wave, 1.0 - wave, 1.0 + wave * 0.5)
-		3:
+		Items.DYNAMITE:
 			_body.rotation = Vector3(-_since * 9.0, 0, _since * 4.0)
-		7:
-			_body.scale = Vector3.ONE * minf(1.0 + _since * 0.8, 1.7)
-		8:
-			_body.rotation = Vector3(PI / 2, 0, _since * 11.0)
-		9:   # Kiste fliegt, die Faust schnellt an der Feder heraus
+		Items.HOMING:   # dreht sich um die Längsachse
+			_body.rotation.z = _since * 5.0
+		Items.GLOVE:   # Kiste fliegt, die Faust schnellt an der Feder heraus
 			_punch(_since * 1.4)
-	_trail(delta, 0.035)
+	_trail(delta, 0.02 if type == Items.HOMING else 0.035)
 
 
 ## Boxhandschuh so weit ausgefahren (im eigenen Maßstab), nach -Z.
@@ -234,55 +225,38 @@ func _trail(delta: float, every: float) -> void:
 		return
 	_emit_wait = every
 	var side := Vector3(randf() - 0.5, randf() - 0.2, randf() - 0.5)
-	_bits.emit(global_position + side * 0.35, _speed * 0.12 + side * 1.5, 0.62, 0.5, _bit_color() if randf() < 0.6 else COLORS[type])
+	_bits.emit(global_position + side * 0.35, _speed * 0.12 + side * 1.5, 0.62, 0.5, _bit_color() if randf() < 0.6 else Items.color(type))
 
 
 func _ground(delta: float) -> void:
 	var squash := exp(-_since * 7.0) * cos(_since * 19.0)
 	_body.scale = Vector3(1.0 + squash * 0.35, 1.0 - squash * 0.45, 1.0 + squash * 0.35)
 	match type:
-		0:   # rollt weiter, Richtung aus der eigenen Bewegung
+		Items.BOWLING:   # rollt weiter, Richtung aus der eigenen Bewegung
+			_body.scale = Vector3.ONE
 			var flat := Vector3(_speed.x, 0, _speed.z)
 			if flat.length() > 0.5:
 				_body.global_rotate(Vector3.UP.cross(flat.normalized()), flat.length() * delta * 2.2)
 			_trail(delta, 0.05)
-		1:
-			_body.position.y = 0.25 + sin(_since * 7.0) * 0.06
-			_body.rotation = Vector3(-0.3, 0, sin(_since * 5.0) * 0.4)
-			_trail(delta, 0.06)
-		2:
-			var grown := spring(_since, 12.0, 4.0)
-			var breath := sin(_since * 3.0) * 0.035
-			_body.scale = Vector3(1.55 * grown + breath, 1.3 * grown - breath, 1.55 * grown + breath)
-		3:   # hüpft und bläht sich auf, immer schneller
+		Items.DYNAMITE:   # hüpft und bläht sich auf, immer schneller
 			_body.position.y = absf(sin(_since * 9.0)) * 0.3 * exp(-_since * 4.0)
-			_body.scale *= 1.0 + 0.16 * absf(sin(_since * _since * 16.0 + _since * 8.0)) + _since * 0.12
+			_body.scale *= 1.0 + 0.14 * absf(sin(_since * _since * 10.0 + _since * 6.0)) + _since * 0.1
 			_body.rotation.z = sin(_since * 38.0) * 0.07
-		6:
-			var grown := spring(_since, 10.0, 5.0)
-			_body.scale = Vector3(grown, minf(_since * 5.0, 1.0), grown)
-		7:
-			var grow := minf(1.7 + _since * 1.6, 2.6)
-			_body.scale = Vector3.ONE * grow * (1.0 + 0.05 * sin(_since * 9.0))
-			_body.position = Vector3(sin(_since * 3.1) * 0.2, grow * 0.3 - 0.2, cos(_since * 2.6) * 0.2)
-			_trail(delta, 0.09)
-		8:
-			_body.position.y = 0.3 + sin(_since * 4.0) * 0.08
-			_body.scale *= 1.25 + 0.1 * sin(_since * 14.0)
-			_body.rotation = Vector3(0, _since * 3.0, 0)
-		9:
-			_punch(fmod(_since, 1.1) * 1.5)
+			_emit_wait -= delta
+			if _emit_wait <= 0.0:   # die Lunte sprüht
+				_emit_wait = 0.05
+				_bits.emit(_body.global_transform * Vector3(0.25, 0.5, 0), Vector3(randf() - 0.5, 1.5, randf() - 0.5) * 2.0, 0.5, 0.4, Color("ffd46a"))
 		_:
 			_body.rotation.y = _since * 2.0
 
 
 func _pop() -> void:
 	var t := _since / 0.55
-	if type == 3:
+	if explodes():
 		var grown := spring(_since, 9.0, 6.0)
-		_extra.scale = Vector3.ONE * maxf(grown * 1.9 * (1.0 - smoothstep(0.55, 1.0, t)), 0.001)
+		_extra.scale = Vector3.ONE * maxf(grown * 2.3 * (1.0 - smoothstep(0.55, 1.0, t)), 0.001)
 		_extra.rotation.y = _since * 3.0
-	elif type in [1, 9]:
+	elif type == Items.GLOVE:
 		var camera := get_viewport().get_camera_3d()
 		if camera and camera.global_position.distance_to(global_position) > 0.2:
 			_extra.look_at(camera.global_position)

@@ -8,8 +8,8 @@ const LEAP := "sprung"
 ## Tiefer Boden, bremst ohne Turbo stark.
 const MUD := "schlamm"
 
-## Mindesttempo für den Sprung. Ohne Turbo erreicht man es nicht.
-const LEAP_SPEED := 24.5
+## Mindesttempo für den Sprung. Schub aus Drift, Windschatten und Regenbogen reicht nicht.
+const LEAP_SPEED := 28.0
 const MUD_SPEED := 7.5
 const GAP := 11.0
 ## Um so viel ist der Weg an beiden Enden breiter.

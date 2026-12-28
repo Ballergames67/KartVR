@@ -1,20 +1,38 @@
 class_name Racer
 extends Node3D
-## Gemeinsames von Spieler und Gegnern: Fortschritt, Treffer, Turbo, Schild, Item.
+## Gemeinsames von Spieler und Gegnern: Fortschritt, Treffer, Items und ihre Wirkung, Windschatten.
 
 ## Treffer durch eine Gefahr der Strecke, siehe Hazards. Steht hinter allen Items.
-const HAZARD := 20
+const HAZARD := 30
 const HIT_TIME := 1.3
 const BOOST_TIME := 1.6
-const SHIELD_TIME := 6.0
+const SHIELD_TIME := 5.0
 ## So lange ist man nach einem Treffer sicher.
 const SAFE_TIME := 1.5
 ## Manche Items wirken anders oder kürzer als das übliche Kreiseln.
-const HIT_TIMES := {Items.FROST: 1.9, Items.WHIRL: 1.5, Items.GLOVE: 0.8, HAZARD: 1.0}
+const HIT_TIMES := {Items.FROST: 1.9, Items.WHIRL: 1.5, Items.GLOVE: 0.8, Items.HOMING: 1.5, Items.DYNAMITE: 1.5, Items.RAINBOW: 1.0, Items.ROCKET: 1.0, HAZARD: 1.0}
 ## Boxhandschuh: seitliches Tempo, das in einer halben Sekunde abklingt. Vor einer offenen Kante stärker.
 const SHOVE := 22.0
-const PULL_TIME := 3.0
-const PULL_SPEED := 28.5
+## Kleiner Schub nach Drift und Windschatten
+const KICK_SPEED := 26.0
+## Rakete: Dauer und Tempo, wenn man als Zweiter oder als Letzter zündet
+const ROCKET_TIME := Vector2(1.6, 4.5)
+const ROCKET_SPEED := Vector2(32.0, 46.0)
+const RAINBOW_TIME := 7.0
+const RAINBOW_PACE := 1.25
+const GPS_TIME := 5.0
+## Vom Blitz getroffen: halb so groß und halb so schnell
+const SHRINK_TIME := 5.0
+const SHRINK := 0.5
+## Ölspur: so lange wirkt sie nach dem Verlassen nach, und so viel Tempo bleibt
+const OIL_TIME := 0.4
+const OIL_PACE := 0.6
+## Windschatten: Sekunden bis zum Schub, seine Dauer, Abstand zum Vordermann und erlaubter Versatz
+const DRAFT_TIME := 4.0
+const DRAFT_KICK := 2.0
+const DRAFT_REACH := Vector2(1.8, 13.0)
+const DRAFT_WIDTH := 1.3
+const DRAFT_SPEED := 12.0
 ## Sturz über eine offene Kante, danach geht es in der Streckenmitte weiter.
 const FALL_TIME := 1.1
 const FALL_SAFE := 2.5
@@ -22,7 +40,7 @@ const FALL_SAFE := 2.5
 const FALL_RATE := 15.0
 const SPLASH_RATE := 3.0
 const RING_BOOST := 1.15
-const STATE_SIZE := 13
+const STATE_SIZE := 21
 ## Motorräder sind wendig und spritzig, Karts schneller und stabiler.
 const VEHICLES: Array[Dictionary] = [
 	{name = "Kart", info = "Höchstes Tempo, liegt ruhig", top = 22.0, acceleration = 9.0, radius = 5.0, grip = 24.0},
@@ -46,9 +64,24 @@ var spin_left := 0.0
 var boost_left := 0.0
 var shield_left := 0.0
 var safe_left := 0.0
-var pull_left := 0.0
+var kick_left := 0.0
+var rocket_left := 0.0
+var rocket_speed := 0.0
+var rainbow_left := 0.0
+var gps_left := 0.0
+var shrink_left := 0.0
+var oil_left := 0.0
 var fall_left := 0.0
+## Zwei Plätze: benutzen lässt sich nur der erste, der zweite rückt nach.
 var item := Items.NONE
+var item_next := Items.NONE
+## Wie oft sich das erste Item noch benutzen lässt
+var item_uses := 0
+## Fährt gerade im Windschatten von ... und wie lange schon
+var draft_of: Racer
+var draft := 0.0
+## Driftwinkel, positiv = nach links gedreht
+var drift_angle := 0.0
 var finish_place := 0
 var title := ""
 var vehicle := 0
@@ -70,13 +103,14 @@ var _cut_lap := 0.0
 var _cut_air := false
 ## Mit Schub in den tiefen Boden gefahren: Der Schwung trägt weiter.
 var _cut_rush := false
-var _pull: PullBeam
 var _effect: HitEffect
 var _was_spinning := false
 var _roll := 0.0
 var _nose := 0.0
 var _last_yaw := 0.0
 var _look: KartEffects
+var _power: PowerLook
+var _size := 1.0
 var _shadow: MeshInstance3D
 
 
@@ -90,6 +124,9 @@ func setup(p_race: Race, start_distance: float, start_lateral: float) -> void:
 	_look = KartEffects.new()
 	add_child(_look)
 	_look.setup(vehicle, _hit_camera() != null)
+	_power = PowerLook.new()
+	add_child(_power)
+	_power.setup(self, _hit_camera() != null)
 	_last_yaw = global_rotation.y
 	morph = Morph.new()
 	add_child(morph)
@@ -110,14 +147,27 @@ func lap() -> int:
 
 ## true, wenn der Treffer zählt.
 func take_hit(type := Items.NONE, from: Racer = null) -> bool:
-	if shield_left > 0.0 or spin_left > 0.0 or safe_left > 0.0 or fall_left > 0.0:
+	if untouchable() or fall_left > 0.0:
+		return false
+	if shield_left > 0.0:
+		# Die Blase fängt genau einen Treffer ab.
+		shield_left = 0.0
+		safe_left = maxf(safe_left, 0.6)
+		return false
+	if type == Items.CLOUD:
+		shrink_left = SHRINK_TIME
+		boost_left = 0.0
+		kick_left = 0.0
+		return true
+	if spin_left > 0.0 or safe_left > 0.0:
 		return false
 	hit_type = type
 	hit_length = HIT_TIMES.get(type, HIT_TIME)
 	spin_left = hit_length
 	safe_left = hit_length + SAFE_TIME
 	boost_left = 0.0
-	pull_left = 0.0
+	kick_left = 0.0
+	gps_left = 0.0
 	if type == Items.GLOVE:
 		var gap := lateral - from.lateral if from else 0.0
 		var side := signf(gap) if absf(gap) > 0.3 else (1.0 if id % 2 == 0 else -1.0)
@@ -133,12 +183,69 @@ func shield() -> void:
 	shield_left = SHIELD_TIME
 
 
-## Magnet: zieht zum Vordermann. Ist keiner da, gibt es wenigstens einen Schub.
-func pull() -> void:
-	if race.next_racer(self, false):
-		pull_left = PULL_TIME
+## Kleiner Schub, schwächer als ein Turbo.
+func kick(seconds: float) -> void:
+	kick_left = maxf(kick_left, seconds)
+
+
+## Je weiter hinten, desto länger und schneller fliegt die Rakete.
+func start_rocket() -> void:
+	var behind := clampf(float(race.place_of(self) - 2) / maxf(race.racers.size() - 2, 1.0), 0.0, 1.0)
+	rocket_left = lerpf(ROCKET_TIME.x, ROCKET_TIME.y, behind)
+	rocket_speed = lerpf(ROCKET_SPEED.x, ROCKET_SPEED.y, behind)
+	gps_left = 0.0
+	shrink_left = 0.0
+
+
+func start_rainbow() -> void:
+	rainbow_left = RAINBOW_TIME
+	shrink_left = 0.0
+
+
+func start_gps() -> void:
+	gps_left = GPS_TIME
+
+
+## Als Rakete und mit Regenbogen kann einem nichts passieren, und wer einen berührt, bleibt stehen.
+func untouchable() -> bool:
+	return rocket_left > 0.0 or rainbow_left > 0.0
+
+
+## Tempo der Rakete, 0 wenn keine läuft. Am Ende läuft sie sanft aus.
+func rocket_pace() -> float:
+	return lerpf(KICK_SPEED, rocket_speed, smoothstep(0.0, 0.6, rocket_left)) if rocket_left > 0.0 else 0.0
+
+
+## Bremst oder beschleunigt das normale Höchsttempo.
+func pace_factor() -> float:
+	return (RAINBOW_PACE if rainbow_left > 0.0 else 1.0) * (SHRINK if shrink_left > 0.0 else 1.0) * (OIL_PACE if oil_left > 0.0 else 1.0)
+
+
+# --- Items ---
+
+## false, wenn beide Plätze belegt sind.
+func give(type: int, uses := 0) -> bool:
+	if type == Items.NONE or item_next != Items.NONE:
+		return false
+	if item == Items.NONE:
+		item = type
+		item_uses = uses if uses > 0 else Items.uses_of(type)
 	else:
-		boost()
+		item_next = type
+	return true
+
+
+## Einmal benutzt. Ist das Item verbraucht, rückt das zweite nach.
+func spend() -> void:
+	item_uses -= 1
+	if item_uses <= 0:
+		drop_item()
+
+
+func drop_item() -> void:
+	item = item_next
+	item_next = Items.NONE
+	item_uses = Items.uses_of(item)
 
 
 func velocity() -> Vector3:
@@ -163,7 +270,7 @@ func _follow_cut() -> bool:
 	if boost_left > 0.0:
 		_cut_rush = true
 	if cut.in_gap(cut_s):
-		if not _cut_air and speed < Cut.LEAP_SPEED:
+		if not _cut_air and not _can_leap():
 			return false
 		_cut_air = true
 	else:
@@ -171,9 +278,14 @@ func _follow_cut() -> bool:
 	return true
 
 
+## Tempo für den Sprung. GPS und Rakete, noch auf dem Weg gezündet, bringen einen sicher hinüber.
+func _can_leap() -> bool:
+	return speed >= Cut.LEAP_SPEED or _cut_air or gps_left > 0.0 or rocket_left > 0.0
+
+
 ## Höhe über dem Weg: Rampe und Sprung.
 func _cut_height() -> float:
-	return cut.leap_height(cut_s) if cut.kind == Cut.LEAP and (speed >= Cut.LEAP_SPEED or cut_s < cut.gap_from()) else 0.0
+	return cut.leap_height(cut_s) if cut.kind == Cut.LEAP and (_can_leap() or cut_s < cut.gap_from()) else 0.0
 
 
 # --- Abgrund ---
@@ -186,7 +298,7 @@ func _over_edge() -> bool:
 func fall(push: Vector3) -> void:
 	fall_left = FALL_TIME
 	_fall_push = push
-	for left in ["spin_left", "boost_left", "pull_left", "_shove", "speed"]:
+	for left in ["spin_left", "boost_left", "kick_left", "rocket_left", "gps_left", "draft", "_shove", "speed"]:
 		set(left, 0.0)
 
 
@@ -221,11 +333,12 @@ func _shove_step(delta: float) -> float:
 
 ## Zustand für Mitspieler, Gegenstück ist RemoteRacer.receive().
 func make_state() -> PackedFloat32Array:
-	var turn := global_basis.get_euler()
+	var turn := global_basis.orthonormalized().get_euler()
 	var pos := global_position
-	var state := PackedFloat32Array([pos.x, pos.y, pos.z, _tilt(), turn.y, speed, distance, lateral, spin_left, boost_left, shield_left, hit_type, pull_left])
+	var state := PackedFloat32Array([pos.x, pos.y, pos.z, _tilt(), turn.y, speed, distance, lateral, spin_left, boost_left, shield_left, hit_type,
+		kick_left, rocket_left, rainbow_left, gps_left, shrink_left, oil_left, item, item_next, drift_angle])
 	for limb: Transform3D in limbs():
-		var angles := limb.basis.get_euler()
+		var angles := limb.basis.orthonormalized().get_euler()
 		state.append_array([limb.origin.x, limb.origin.y, limb.origin.z, angles.x, angles.y, angles.z])
 	return state
 
@@ -244,6 +357,43 @@ func _tick_effects(delta: float) -> void:
 	if race.on_boost_pad(self):
 		boost()
 	_take_ring()
+	# Oben angekommen: Eine Rakete soll aufholen, nicht davonfliegen.
+	if rocket_left > 0.7 and race.place_of(self) == 1:
+		rocket_left = 0.7
+	if shield_left <= 0.0 and not untouchable() and race.is_oily(self):
+		oil_left = OIL_TIME
+	_draft_step(delta)
+
+
+# --- Windschatten ---
+
+func _draft_step(delta: float) -> void:
+	draft_of = _draft_leader()
+	if draft_of == null:
+		# Ein kurzer Schlenker kostet etwas, nicht gleich alles.
+		draft = maxf(0.0, draft - 2.5 * delta)
+		return
+	draft += delta
+	if draft >= DRAFT_TIME:
+		draft = 0.0
+		kick(DRAFT_KICK)
+		_on_draft()
+
+
+func _draft_leader() -> Racer:
+	if speed < DRAFT_SPEED or spin_left > 0.0 or boost_left > 0.0 or kick_left > 0.0 or rocket_left > 0.0 or not race.can_drive(self):
+		return null
+	for other in race.racers:
+		# Auch wer überrundet ist, gibt Windschatten.
+		var gap := wrapf(other.distance - distance, -race.track.length / 2.0, race.track.length / 2.0)
+		if other != self and gap > DRAFT_REACH.x and gap < DRAFT_REACH.y and absf(other.lateral - lateral) < DRAFT_WIDTH \
+				and other.speed > DRAFT_SPEED and absf(other.height - height) < 1.5 and other.fall_left <= 0.0:
+			return other
+	return null
+
+
+func _on_draft() -> void:
+	pass
 
 
 # --- Passagen ---
@@ -324,23 +474,22 @@ func _count_down_effects(delta: float) -> void:
 	boost_left = maxf(0.0, boost_left - delta)
 	shield_left = maxf(0.0, shield_left - delta)
 	safe_left = maxf(0.0, safe_left - delta)
-	pull_left = maxf(0.0, pull_left - delta)
-	if pull_left > 0.0 or _pull:
-		_show_pull()
-	_look.show_boost(boost_left > 0.0 or pull_left > 0.0)
+	kick_left = maxf(0.0, kick_left - delta)
+	rocket_left = maxf(0.0, rocket_left - delta)
+	rainbow_left = maxf(0.0, rainbow_left - delta)
+	gps_left = maxf(0.0, gps_left - delta)
+	shrink_left = maxf(0.0, shrink_left - delta)
+	oil_left = maxf(0.0, oil_left - delta)
+	_size = lerpf(_size, SHRINK if shrink_left > 0.0 else 1.0, 1.0 - exp(-9.0 * delta))
+	_look.show_boost(boost_left > 0.0 or kick_left > 0.0)
 	_look.show_shield(shield_left > 0.0)
 
 
-func _show_pull() -> void:
-	if _pull == null:
-		_pull = PullBeam.new()
-		add_child(_pull)
-	var ahead := race.next_racer(self, false) if pull_left > 0.0 else null
-	# Angekommen: Magnet aus, sonst klebt man am Vordermann.
-	if ahead == null or ahead.distance - distance < 3.5:
-		pull_left = 0.0
-		ahead = null
-	_pull.point_to(ahead)
+## Fremde Fahrzeuge nach einem Blitz: Nur das Aussehen schrumpft, die Lage bleibt.
+func _show_size(model: Node3D) -> void:
+	model.scale *= _size
+	_look.scale = Vector3.ONE * _size
+	_shadow.scale = Vector3(0.95, 1, 1.3) * _size
 
 
 ## Fremde Fahrzeuge: in Kurven neigen, bei Treffern je nach Item kreiseln, rutschen, fliegen oder kippen.

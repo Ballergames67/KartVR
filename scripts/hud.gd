@@ -12,7 +12,8 @@ const PLACE: Array[Transform3D] = [
 const SHOWS: Dictionary[String, Array] = {
 	"3": ["start_3", 0.75], "2": ["start_2", 0.75], "1": ["start_1", 0.75], "LOS!": ["start_los", 0.95], "ZIEL!": ["ziel", 0.8],
 	"GETROFFEN!": ["band_rot", 0.8], "Treffer!": ["band_gruen", 0.8], "Abgewehrt!": ["band_blau", 0.8],
-	"LETZTE RUNDE!": ["band_gold", 0.95], "Falsche Richtung!": ["umkehren", 0.7]}
+	"LETZTE RUNDE!": ["band_gold", 0.95], "Falsche Richtung!": ["umkehren", 0.7],
+	"WINDSCHATTEN!": ["band_gruen", 0.7], "GEKLAUT!": ["band_gruen", 0.8], "BEKLAUT!": ["band_rot", 0.8]}
 
 var race: Race
 var _board: Node3D

@@ -43,6 +43,13 @@ static func stream(kind: String) -> AudioStreamWAV:
 			"kling": _cache[kind] = _make(0.35, 1700, 2300, 0.15)
 			"laser": _cache[kind] = _make(0.4, 1900, 320, 0.05)
 			"wind": _cache[kind] = _make(2.4, 300, 200, 0.93)
+			"clack": _cache[kind] = _make(0.12, 1500, 500, 0.25)
+			"storm": _cache[kind] = _make(1.6, 70, 45, 0.7)
+			"thunder": _cache[kind] = _make(1.0, 190, 30, 0.85)
+			"rocket": _cache[kind] = _make(1.3, 110, 900, 0.6)
+			"rainbow": _cache[kind] = _make(0.8, 700, 2100, 0.0)
+			"warn": _cache[kind] = _make(0.11, 1180, 1180, 0.0)
+			"skid": _cache[kind] = _skid()
 			"engine": _cache[kind] = _engine()
 	return _cache[kind]
 
@@ -71,6 +78,24 @@ static func _engine() -> AudioStreamWAV:
 		var phase := TAU * 10.0 * i / count
 		var value := sin(phase) * 0.6 + sin(phase * 2.0) * 0.3 + sin(phase * 3.0) * 0.15 + sin(phase * 0.5) * 0.25
 		data.encode_s16(i * 2, int(value * 20000.0))
+	var wav := _wav(data)
+	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	wav.loop_end = count
+	return wav
+
+
+## Quietschende Reifen: zwei nahe beieinander liegende Töne mit Rauschen, nahtlos als Schleife.
+static func _skid() -> AudioStreamWAV:
+	var count := RATE / 2
+	var data := PackedByteArray()
+	data.resize(count * 2)
+	var rough := 0.0
+	for i in count:
+		var t := float(i) / count
+		rough = lerpf(rough, randf_range(-1.0, 1.0), 0.35)
+		var shake := sin(TAU * 9.0 * t) * 0.6
+		var value := sin(TAU * 420.0 * t + shake) * 0.4 + sin(TAU * 632.0 * t + shake * 1.5) * 0.25 + rough * 0.45
+		data.encode_s16(i * 2, int(clampf(value, -1.0, 1.0) * 20000.0))
 	var wav := _wav(data)
 	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	wav.loop_end = count

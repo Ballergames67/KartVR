@@ -1,6 +1,6 @@
 # KartVR
 
-VR-Kartrennen im Cartoon-Stil für die Meta Quest 3, gebaut mit Godot 4.7. 40 Strecken in zehn Pokalen, 28 Figuren, sechs Karts und drei Motorräder, zehn Items, bis zu 12 Fahrer, Teamrennen 6 gegen 6, Grand Prix und Computergegner in drei Stufen. In Passagen wird das Auto zum Flugzeug, U-Boot oder Jetski (neu in 0.6).
+VR-Kartrennen im Cartoon-Stil für die Meta Quest 3, gebaut mit Godot 4.7. 40 Strecken in zehn Pokalen, 28 Figuren, sechs Karts und drei Motorräder, 12 Items mit zwei Plätzen, Driften, Windschatten, bis zu 12 Fahrer, Teamrennen 6 gegen 6, Grand Prix und Computergegner in drei Stufen. In Passagen wird das Auto zum Flugzeug, U-Boot oder Jetski (neu in 0.6).
 
 ## Starten
 
@@ -12,10 +12,11 @@ VR-Kartrennen im Cartoon-Stil für die Meta Quest 3, gebaut mit Godot 4.7. 40 St
 | Hoch und runter (Flugzeug, U-Boot) | Lenkrad zu sich ziehen oder wegdrücken, oder Daumenstick | R und F |
 | Gas | Trigger hinten rechts | W oder ↑ |
 | Bremse, dann rückwärts | Trigger hinten links, auch A oder X | S oder ↓ |
+| Driften | B oder Y halten und einlenken, loslassen für den Schub | Umschalt |
 | Item greifen | Grip am gelben Ring neben dem Lenkrad, es vibriert kurz, wenn die Hand nah genug ist | |
-| Item werfen | mit Schwung in irgendeine Richtung werfen und Grip loslassen | Leertaste vorne, X hinten |
+| Item werfen oder benutzen | mit Schwung in irgendeine Richtung werfen und Grip loslassen, alles ohne Wurf wirkt beim Loslassen | Leertaste vorne, X hinten |
 | Genau zielen | Hand ruhig halten: ein Bogen zeigt die Landestelle, dann Grip loslassen | |
-| Menü | Menü-Taste, B oder Y | Esc, Pfeiltasten, Enter |
+| Menü | Menü-Taste (B und Y schließen es nur) | Esc, Pfeiltasten, Enter |
 
 Wer das Lenkrad hält, dessen Hand klebt daran, auch wenn die echte Hand abrutscht. Erst Grip loslassen löst sie.
 
@@ -96,22 +97,36 @@ Alle brauchen denselben Spielstand. Wer Netzwerknachrichten in `scripts/net.gd` 
 
 Allein testen: in Godot im Menü Debug die Zahl der gestarteten Instanzen auf zwei stellen (englisch: Customize Run Instances) und als Adresse `127.0.0.1` eingeben.
 
+## Driften und Windschatten
+
+**Driften:** Ab etwa 36 km/h B oder Y halten und einlenken. Das Heck kommt herum und will von selbst immer weiter: Wer nur einschlägt, überdreht nach gut einer Sekunde und verliert Schwung. Mit leichtem Gegenlenken hält man den Winkel, und der Balken über der Anzeige füllt sich (blau, orange, violett). Loslassen gibt je nach Länge 0,5 bis 1,8 Sekunden Schub. Auf der Geraden lädt der Drift kaum, an der Bande endet er ohne Schub. Die Regeln stehen in `scripts/drift.gd`.
+
+**Windschatten:** 4 Sekunden dicht hinter jemandem fahren (bis 13 Meter dahinter, höchstens 1,3 Meter versetzt) gibt 2 Sekunden lang einen kleinen Schub. Luftstreifen und ein grüner Balken zeigen, wie weit man ist.
+
+Beide Schübe bringen 26 m/s, ein Turbo 31 m/s.
+
 ## Items
+
+Jeder hat zwei Plätze. Benutzen lässt sich nur das vordere Item, das zweite rückt nach.
 
 | Item | Wirkung |
 |---|---|
-| Rollkugel | rollt geradeaus und prallt an Banden ab |
-| Suchdrohne | verfolgt den Nächsten in Wurfrichtung |
-| Schleim | bleibt liegen |
-| Knallfrucht | explodiert kurz nach der Landung |
-| Turbo | Schub |
-| Schutzblase | schützt 6 Sekunden vor Treffern |
-| Frostkugel | wird zur Eisfläche, auf der man ohne Lenkung geradeaus rutscht |
-| Wirbelwind | zieht in Schlangenlinien über die Strecke und hebt jeden hoch, den er trifft |
-| Magnet | zieht einen 3 Sekunden lang zum Vordermann |
+| Rakete | fährt 1,6 bis 4,5 Sekunden von selbst und unverwundbar nach vorn, je weiter hinten gezündet, desto länger und schneller. Wer berührt wird, steht 1 Sekunde |
+| Homing-Rocket | fliegt immer zum Ersten und lähmt ihn und alle im Umkreis von 6,5 Metern 1,5 Sekunden. Wen sie trifft, entscheidet sich erst 16 Meter vor dem Einschlag |
+| Regenbogen | 7 Sekunden unverwundbar und 25 % schneller, Berührung lähmt andere 1 Sekunde |
+| Turbo, Dreifach-Turbo | ein Schub oder drei |
+| Magnet | klaut einem zufälligen Fahrer sein vorderes Item. Hat niemand eins, bleibt der Magnet |
+| GPS | fährt 5 Sekunden sauber von selbst |
+| Bowlingkugel | rollt geradeaus und prallt an Banden ab, weg nach 9 Abprallern oder dem ersten Treffer |
+| Dynamit | fliegt weit, explodiert 1,5 Sekunden nach dem Aufprall, bei einem direkten Treffer sofort |
+| Schutzblase | hält 5 Sekunden und fängt einen Treffer ab |
 | Boxhandschuh | schlägt bis 11 Meter weit und stößt den Getroffenen zur Seite, auch in den Abgrund |
+| Gewitterwolke | nach 2 Sekunden trifft der Blitz alle im Umkreis von 16 Metern: 5 Sekunden halb so groß und halb so schnell. In der Brille wirkt die Strecke dann doppelt so groß |
+| Ölspur | 1 Sekunde lang fallen Lachen hinter das Fahrzeug, darin rutschen andere und werden langsamer |
 
-Wer hinten liegt, bekommt eher Turbo, Magnet und Suchdrohne, wer führt, eher Schleim und Frostkugel.
+Wer hinten liegt, bekommt eher Rakete, Regenbogen, Dreifach-Turbo und Homing-Rocket, wer führt, eher Schutzblase, Ölspur und Bowlingkugel. Die Gewichte stehen in `scripts/items.gd`.
+
+**Warnungen:** Kommt von hinten eine Rakete, eine Homing-Rocket, ein Regenbogenfahrer oder eine Bowlingkugel, erscheint über der Anzeige ein Schild mit Item, Abstand und Seite. Je näher, desto schneller pulsiert und piept es.
 
 ## Musik
 
@@ -145,7 +160,8 @@ Dahinter kann ein Name stehen, zum Beispiel `anhoeren vulkanschlund`. Nach Ände
 - `scripts/comfort_view.gd`: ruhiger Rand gegen Übelkeit
 - `scripts/hit_effect.gd`, `item_victim.gd`, `kart_effects.gd`: Wirkung bei Treffern, Schild, Turbo
 - `scripts/music.gd`: spielt die Musik
-- `scripts/items.gd`, `item_hands.gd`, `item_shot.gd`, `item_box.gd`, `item_models.gd`, `pull_beam.gd`: Items
+- `scripts/items.gd`, `item_hands.gd`, `item_shot.gd`, `item_box.gd`, `item_models.gd`, `item_shapes.gd` (berechnete Modelle), `pull_beam.gd`, `storm_cloud.gd`, `oil_trail.gd`, `power_look.gd`: Items
+- `scripts/drift.gd`, `autopilot.gd` (GPS und Rakete), `danger_watch.gd` (Warnschild und Balken): Fahren und Warnen
 - `scripts/settings_menu.gd`, `ui_kit.gd`, `ui_shape.gd`, `ui_stage.gd`, `game_settings.gd`: Menü und Einstellungen
 
 ## Leistung auf der Quest 3

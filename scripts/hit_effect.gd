@@ -51,14 +51,14 @@ func start(type: int, length: float) -> void:
 		return
 	set_process(true)
 	_rim.visible = true
-	(_rim.material_override as ShaderMaterial).set_shader_parameter("color", ItemModels.COLORS[type] if type >= 0 and type < ItemModels.COLORS.size() else Color.WHITE)
+	(_rim.material_override as ShaderMaterial).set_shader_parameter("color", Items.color(type))
 	# Dinge am Rand des Blickfelds, die Mitte bleibt frei.
 	_edge.visible = type >= 0
 	if type >= 0:
-		var kind: String = {2: "tropfen", 3: "wolke", 6: "scherbe", 7: "blatt"}.get(type, "stern")
+		var kind: String = {Items.SLIME: "tropfen", Items.DYNAMITE: "wolke", Items.HOMING: "wolke", Items.FROST: "scherbe", Items.WHIRL: "blatt"}.get(type, "stern")
 		_edge.multimesh.mesh = ItemModels.part("bit_" + kind)
 		for i in EDGE:
-			_edge.multimesh.set_instance_color(i, Color("a13ce8") if type == 2 else (Color(0.25, 0.22, 0.24) if type == 3 else Color.WHITE))
+			_edge.multimesh.set_instance_color(i, Color("a13ce8") if type == Items.SLIME else (Color(0.25, 0.22, 0.24) if kind == "wolke" else Color.WHITE))
 
 
 func _process(delta: float) -> void:
@@ -74,19 +74,19 @@ func _process(delta: float) -> void:
 		return
 	var size := smoothstep(0.0, 0.1, t) * (1.0 - smoothstep(0.6, 1.0, t))
 	for i in EDGE:
-		var turn := TAU * i / EDGE + 0.4 + (_age * 1.6 if _type == 7 else 0.0)
+		var turn := TAU * i / EDGE + 0.4 + (_age * 1.6 if _type == Items.WHIRL else 0.0)
 		var place := Vector3(cos(turn) * 0.72, sin(turn) * 0.5, -0.95)
 		var shape := Basis(Vector3.BACK, turn - PI / 2)
 		var big := 0.55 + 0.25 * sin(i * 2.4)
 		match _type:
-			2:   # läuft langsam herunter
+			Items.SLIME:   # läuft langsam herunter
 				place.y -= _age * 0.12 * (1.0 + (i % 3))
 				shape = Basis.from_scale(Vector3(1.0, 1.0 + _age * 1.3, 0.35))
 				big *= 1.5
-			6:   # Eiskristalle wachsen vom Rand herein
+			Items.FROST:   # Eiskristalle wachsen vom Rand herein
 				shape = Basis(Vector3.BACK, turn + PI / 2)
 				big *= 1.6
-			3:
+			Items.DYNAMITE, Items.HOMING:
 				place *= 1.0 + t * 0.2
 				big *= 1.3
 			_:

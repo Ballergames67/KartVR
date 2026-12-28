@@ -2,10 +2,15 @@ class_name ItemShot
 extends Node3D
 ## Ein geworfenes Item in der Welt.
 
-const LIFETIME: Array[float] = [9.0, 10.0, 40.0, 8.0, 0.0, 0.0, 14.0, 10.0, 0.0, 0.5]
-## Halbmesser der Eisfläche und des Wirbelwinds
-const ICE_RADIUS := 3.2
-const WHIRL_RADIUS := 2.3
+const LIFETIME: Dictionary[int, float] = {Items.BOWLING: 30.0, Items.DYNAMITE: 9.0, Items.HOMING: 45.0, Items.GLOVE: 0.5}
+const BALL_SPEED := 34.0
+const BOUNCES := 9
+const FUSE := 1.5
+const BLAST_RADIUS := 6.5
+## Homing-Rocket: Tempo, Flughöhe und ab welchem Abstand sie sich den Ersten greift
+const HOMING_SPEED := 52.0
+const HOMING_HEIGHT := 3.4
+const LOCK_RANGE := 16.0
 const PUNCH_RANGE := 11.0
 const TRAIL := 8
 
@@ -13,7 +18,7 @@ var race: Race
 var thrower: Racer
 var thrower_id := 0
 var shot_id := ""
-var type := Items.ROLLER
+var type := Items.BOWLING
 var velocity := Vector3.ZERO
 var backwards := false
 var landed := false
@@ -21,13 +26,15 @@ var landed := false
 var offset := 0.0
 var lateral := 0.0
 var _age := 0.0
-var _fuse := 0.9
-var _target: Racer
+var _fuse := FUSE
+## Wen die Homing-Rocket ins Visier genommen hat, erst kurz vor dem Einschlag
+var target: Racer
 var _model: ItemModels
 var _trail: MultiMeshInstance3D
 var _trail_wait := 0.0
-## Wann zuletzt wer getroffen wurde, für Items, die nach einem Treffer bleiben.
+## Wen der Boxhandschuh schon getroffen hat
 var _touched: Dictionary[int, float] = {}
+var _bounces := 0
 ## Hand und Schlagrichtung relativ zum Kart (Boxhandschuh)
 var _anchor := Transform3D.IDENTITY
 ## Über die offene Kante gerollt
@@ -43,6 +50,7 @@ func launch(p_race: Race, p_thrower: Racer, p_type: int, from: Vector3, p_veloci
 	type = p_type
 	velocity = p_velocity
 	offset = thrower.distance
+	lateral = thrower.lateral
 	air = thrower.height
 	backwards = velocity.dot(-thrower.global_basis.z) < 0.0
 	global_position = from
@@ -72,7 +80,7 @@ static func fly(track: Track, from: Vector3, speed: Vector3, hint: float, delta:
 ## Boden für Geworfenes. In der Luft und unter Wasser bleibt es auf der Höhe, aus der es kam.
 static func floor_at(track: Track, spot: Track.Spot, height: float) -> float:
 	var room := track.room_at(spot.offset)
-	return spot.frame.origin.y + clampf(height, -room.x, room.y)
+	return spot.frame.origin.y + spot.lateral * sin(track.roll_at(spot.offset)) + clampf(height, -room.x, room.y)
 
 
 static func keep_inside(track: Track, pos: Vector3, speed: Vector3, hint: float) -> Array:
@@ -100,35 +108,33 @@ func _process(real_delta: float) -> void:
 		velocity.y -= Items.GRAVITY * delta
 		global_position += velocity * delta
 		return
-	if landed and type == Items.SLIME:
-		_check_hits()
+	if type == Items.HOMING:
+		_home(delta)
 		return
-	if landed and type == Items.FROST:
-		_touch(ICE_RADIUS)
-		return
-	if landed and type == Items.WHIRL:
-		_wander(delta)
+	if race.track.loop_at(offset):
+		_through_loop(delta)
 		return
 	var state: Array
+	var before := velocity
 	if not landed:
 		state = fly(race.track, global_position, velocity, offset, delta)
 	else:
-		if type == Items.SEEKER:
-			_seek(delta)
-		elif type == Items.BOMB:
+		if type == Items.DYNAMITE:
 			_fuse -= delta
 			if _fuse <= 0.0:
 				if Net.is_host():
 					_explode()
 				return
-		state = keep_inside(race.track, global_position + (velocity * delta if type == Items.ROLLER else Vector3.ZERO), velocity, offset)
+		state = keep_inside(race.track, global_position + velocity * delta, velocity, offset)
 	global_position = state[0]
 	velocity = state[1]
+	if type == Items.BOWLING and Vector2(velocity.x - before.x, velocity.z - before.z).length() > 1.0:
+		_on_bounce()
 	var spot: Track.Spot = state[2]
 	offset = spot.offset
 	lateral = spot.lateral
 	_seek_height(delta)
-	var ground := floor_at(race.track, spot, air) + (0.15 if type == Items.SLIME else 0.5)
+	var ground := floor_at(race.track, spot, air) + 0.5
 	if global_position.y <= ground and absf(lateral) > race.track.wall + 0.5 and race.track.is_open(offset, lateral):
 		_lost = true
 		_age = LIFETIME[type] - 1.0
@@ -143,85 +149,105 @@ func _process(real_delta: float) -> void:
 	_check_hits()
 
 
+## Im Looping folgt alles Geworfene der Fahrbahn. Liegengebliebenes rollt nach unten hinaus.
+func _through_loop(delta: float) -> void:
+	var loop := race.track.loop_at(offset)
+	var way := -1.0 if velocity.dot(loop.ahead) < 0.0 else 1.0
+	var pace := maxf(Vector2(velocity.x, velocity.z).length(), 6.0)
+	if landed and type == Items.DYNAMITE:
+		_fuse -= delta
+		pace = 0.0
+		if _fuse <= 0.0:
+			if Net.is_host():
+				_explode()
+			return
+	velocity = loop.ahead * way * pace
+	offset += way * pace * delta
+	global_transform = Transform3D(global_basis, race.track.frame_at(offset) * Vector3(lateral, 0.5, 0))
+	_update_trail(delta)
+	_check_hits()
+
+
 ## In Passagen gleitet ein Geschoss auf die Höhe des Nächsten vor ihm.
 func _seek_height(delta: float) -> void:
-	if not landed or type in [Items.SLIME, Items.FROST] or race.track.ride_at(offset) == null:
+	if not landed or race.track.ride_at(offset) == null:
 		return
-	var nearest: Racer = _target if is_instance_valid(_target) else null
+	var nearest: Racer
 	var gap := 30.0
-	if nearest == null:
-		for racer in race.racers:
-			var away := racer.global_position.distance_to(global_position)
-			if racer.id != thrower_id and away < gap:
-				gap = away
-				nearest = racer
+	for racer in race.racers:
+		var away := racer.global_position.distance_to(global_position)
+		if racer.id != thrower_id and away < gap:
+			gap = away
+			nearest = racer
 	if nearest:
 		air = move_toward(air, nearest.height, 7.0 * delta)
 
 
 func _on_landed(spot: Track.Spot) -> void:
 	velocity.y = 0.0
-	if type in [Items.SLIME, Items.FROST]:
-		# Flach auf die Straße legen, auch am Hang.
-		_model.rotation = Vector3.ZERO
-		if type == Items.FROST:
-			_model.scale = Vector3(ICE_RADIUS / 1.4, 1.3, ICE_RADIUS / 1.4)
-			_model.position.y = 0.09
-		global_basis = spot.frame.basis * Basis(Vector3.RIGHT, atan(race.track.slope_at(offset)))
 	_model.land()
-	if type == Items.ROLLER:
+	if type == Items.BOWLING:
 		var dir := velocity.normalized()
 		if dir.length() < 0.5:
 			dir = spot.frame.basis.z * (1.0 if backwards else -1.0)
-		velocity = dir * 34.0
-	elif type == Items.SEEKER:
-		if is_instance_valid(thrower):
-			_target = race.next_racer(thrower, backwards, true)
+		velocity = dir * BALL_SPEED
 	else:
 		velocity = Vector3.ZERO
 
 
-func _seek(delta: float) -> void:
-	var step := 36.0 * delta
-	var goal: Vector3
-	if is_instance_valid(_target) and global_position.distance_to(_target.global_position) < 16.0:
-		goal = _target.global_position
-	else:
-		# Der Strecke folgen, bis das Ziel nah genug ist, dabei schon auf seine Spur wechseln.
-		var side: float = _target.lateral if is_instance_valid(_target) else 0.0
-		var ahead := offset + (-7.0 if backwards else 7.0)
-		var wide := maxf(race.track.wall_at(ahead) - 1.2, 1.0)
-		goal = race.track.frame_at(ahead) * Vector3(clampf(side, -wide, wide), 0, 0)
-	goal.y = global_position.y
-	if global_position.distance_to(goal) > 0.1:
-		look_at(goal)
-	global_position = global_position.move_toward(goal, step)
+## Einfallswinkel gleich Ausfallswinkel, das rechnet keep_inside. Hier wird nur gezählt.
+func _on_bounce() -> void:
+	_bounces += 1
+	_model.bounce()
+	if global_position.distance_to(race.kart.global_position) < 35.0:
+		Sounds.play(race, "clack", -10.0 - global_position.distance_to(race.kart.global_position) * 0.3)
+	if _bounces >= BOUNCES and Net.is_host():
+		Net.end_shot(shot_id, global_position, false)
 
 
-## Wirbelwind: in Schlangenlinien die Strecke entlang.
-func _wander(delta: float) -> void:
-	offset += (-15.0 if backwards else 27.0) * delta
-	lateral = move_toward(lateral, sin(_age * 1.9) * race.track.road * 0.7, 6.0 * delta)
-	_seek_height(delta)
-	var room := race.track.room_at(offset)
-	lateral = clampf(lateral, 1.0 - race.track.wall_at(offset), race.track.wall_at(offset) - 1.0)
-	global_position = race.track.frame_at(offset) * Vector3(lateral, 0.5 + clampf(air, -room.x, room.y), 0)
+## Meter bis zum Fahrer entlang der Strecke. Liegt er knapp dahinter, kehrt die Rakete um.
+func gap_to(racer: Racer) -> float:
+	var gap := fposmod(racer.distance - offset, race.track.length)
+	return gap - race.track.length if gap > race.track.length - 80.0 else gap
+
+
+## Homing-Rocket: über der Strecke bis zum Ersten. Wer das ist, entscheidet sich erst kurz vor dem Einschlag.
+func _home(delta: float) -> void:
 	_update_trail(delta)
-	_touch(WHIRL_RADIUS)
-
-
-## Eis und Wirbelwind bleiben nach einem Treffer. Jeder wird höchstens alle drei Sekunden erwischt.
-func _touch(radius: float) -> void:
-	if not Net.is_host():
+	if target and not is_instance_valid(target):
+		target = null
+	if target:
+		var goal := target.global_position + Vector3.UP * 0.6
+		_face(goal)
+		global_position = global_position.move_toward(goal, HOMING_SPEED * delta)
+		offset = target.distance
+		if global_position.distance_to(goal) < 1.2 and Net.is_host():
+			_explode()
 		return
-	for racer in race.racers:
-		var own := racer.id == thrower_id
-		if (own and (type == Items.WHIRL or _age < 1.5)) or (not own and is_instance_valid(thrower) and race.same_team(racer, thrower)):
-			continue
-		if racer.global_position.distance_to(global_position) > radius or _age - _touched.get(racer.id, -9.0) < 3.0:
-			continue
-		_touched[racer.id] = _age
-		Net.hit(racer.id, thrower_id, type)
+	var first := race.first_racer()
+	if first == null:
+		pop(global_position)
+		return
+	var gap := gap_to(first)
+	var rising := smoothstep(0.0, 0.8, _age)
+	# Zündet der Erste selbst, steigt sie vor ihm auf und kommt dann zurück.
+	var own := first.id == thrower_id and _age < 1.6
+	if absf(gap) < LOCK_RANGE and not own:
+		target = first
+		return
+	offset += clampf(gap + (12.0 if own else 0.0), -HOMING_SPEED * delta, HOMING_SPEED * delta)
+	lateral = move_toward(lateral, 0.0, 5.0 * delta)
+	var room := race.track.room_at(offset)
+	air = move_toward(air, clampf(first.height, -room.x, room.y) if absf(gap) < 60.0 else 0.0, 7.0 * delta)
+	var goal := race.track.frame_at(offset) * Vector3(lateral, 1.4 + (HOMING_HEIGHT - 1.4) * rising * (1.6 if own else 1.0) + air, 0)
+	_face(goal)
+	global_position = global_position.lerp(goal, 1.0 - exp(-delta * lerpf(6.0, 30.0, rising)))
+
+
+func _face(goal: Vector3) -> void:
+	var way := goal - global_position
+	if way.length() > 0.05 and absf(way.normalized().y) < 0.98:
+		look_at(goal)
 
 
 ## Boxhandschuh: schnellt an der Feder heraus und zurück und bleibt dabei am Kart.
@@ -258,14 +284,14 @@ func _check_hits() -> void:
 	if not Net.is_host():
 		return
 	for racer in race.racers:
-		# Direkt nach dem Wurf trifft man sich nicht selbst, mit der Drohne nie.
-		if racer.id == thrower_id and (_age < 0.8 or type == Items.SEEKER):
+		# Direkt nach dem Wurf trifft man sich nicht selbst.
+		if racer.id == thrower_id and _age < 0.8:
 			continue
 		if racer.id != thrower_id and is_instance_valid(thrower) and race.same_team(racer, thrower):
 			continue
 		if racer.global_position.distance_to(global_position) > 1.7:
 			continue
-		if type == Items.BOMB:
+		if type == Items.DYNAMITE:
 			_explode()
 		else:
 			Net.hit(racer.id, thrower_id, type)
@@ -276,7 +302,7 @@ func _check_hits() -> void:
 func _explode() -> void:
 	for racer in race.racers:
 		var friend := racer.id != thrower_id and is_instance_valid(thrower) and race.same_team(racer, thrower)
-		if not friend and racer.global_position.distance_to(global_position) < 6.0:
+		if not friend and racer.global_position.distance_to(global_position) < BLAST_RADIUS:
 			Net.hit(racer.id, thrower_id, type)
 	Net.end_shot(shot_id, global_position, true)
 
@@ -293,14 +319,14 @@ func _make_trail() -> void:
 	_trail = MultiMeshInstance3D.new()
 	_trail.multimesh = multi
 	_trail.top_level = true
-	_trail.material_override = Toon.glow(Items.COLORS[type])
+	_trail.material_override = Toon.glow(Items.color(type))
 	_trail.custom_aabb = AABB(Vector3.ONE * -1000, Vector3.ONE * 2000)
 	add_child(_trail)
 	_trail.global_transform = Transform3D.IDENTITY
 
 
 func _update_trail(delta: float) -> void:
-	_trail.visible = not (landed and type in [Items.SLIME, Items.BOMB])
+	_trail.visible = not (landed and type == Items.DYNAMITE)
 	_trail_wait -= delta
 	if _trail_wait > 0.0:
 		return

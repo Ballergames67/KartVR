@@ -10,7 +10,7 @@ const PORT := 24565
 const FIND_PORT := 24566
 const MAX_PLAYERS := 12
 ## Erhöhen, wenn sich Nachrichten ändern: verschiedene Stände passen dann nicht zusammen.
-const VERSION := 6
+const VERSION := 7
 const SEND_RATE := 24.0
 
 var active := false
@@ -445,8 +445,54 @@ func throw_item(id: int, type: int, from: Vector3, velocity: Vector3, shot: Stri
 
 @rpc("any_peer", "reliable", "call_local")
 func _throw(number: int, id: int, type: int, from: Vector3, velocity: Vector3, shot: String) -> void:
-	if _valid(number, id) and Items.is_throwable(type):
+	if _valid(number, id) and Items.is_shot(type):
 		race.spawn_shot(id, type, from, velocity, shot)
+
+
+## Items, die in der Welt etwas hinterlassen: Gewitterwolke und Ölspur
+func release_item(id: int, type: int) -> void:
+	_release.rpc(race_number, id, type)
+
+
+@rpc("any_peer", "reliable", "call_local")
+func _release(number: int, id: int, type: int) -> void:
+	if _valid(number, id):
+		race.show_release(id, type)
+
+
+## Magnet: Der Host sucht das Opfer aus, dessen Gerät gibt das Item her, dann erfahren es alle.
+func ask_theft(thief: int) -> void:
+	_ask_theft.rpc_id(1, race_number, thief)
+
+
+@rpc("any_peer", "reliable", "call_local")
+func _ask_theft(number: int, thief: int) -> void:
+	if not is_host() or not _valid(number, thief):
+		return
+	var victim := race.pick_victim(thief)
+	if victim:
+		_hand_over.rpc_id(victim.id if victim.id > 0 else 1, race_number, victim.id, thief)
+	else:
+		_stolen.rpc(race_number, thief, thief, Items.NONE, 0)
+
+
+@rpc("reliable", "call_local")
+func _hand_over(number: int, victim: int, thief: int) -> void:
+	if race == null or number != race_number:
+		return
+	var racer := race.find_racer(victim)
+	var type := racer.item if racer else Items.NONE
+	var uses := racer.item_uses if racer else 0
+	if type != Items.NONE:
+		race.lose_item(racer)
+	_stolen.rpc(race_number, victim, thief, type, uses)
+
+
+@rpc("any_peer", "reliable", "call_local")
+func _stolen(number: int, victim: int, thief: int, type: int, uses: int) -> void:
+	var sender := multiplayer.get_remote_sender_id()
+	if race and number == race_number and (sender == 1 or sender == victim) and (type == Items.NONE or Items.is_known(type)):
+		race.show_theft(victim, thief, type, uses)
 
 
 func hit(victim: int, thrower: int, type: int) -> void:

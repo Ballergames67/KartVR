@@ -3,13 +3,16 @@ extends Node3D
 ## Items mit den Händen: Item aus dem Halter neben dem Lenkrad greifen (Grip) und werfen.
 ## Mit Schwung loslassen wirft dorthin, wohin die Hand sich bewegt, in jede Richtung.
 ## Bei ruhiger Hand zeigt ein Bogen, wohin es fliegt; Loslassen wirft genau dorthin.
-## Turbo und Schutzblase wirken beim Loslassen.
+## Was nicht geworfen wird, wirkt beim Loslassen. Benutzen lässt sich nur das vordere Item, das zweite rückt nach.
 
 const ROULETTE_TIME := 1.4
 const HOLDER := Vector3(0.42, 0.84, -0.22)
 ## Beim Motorrad weiter außen, damit der Lenkergriff frei bleibt.
 const HOLDER_BIKE := Vector3(0.53, 0.94, -0.2)
 const REACH := 0.25
+## Der zweite Platz: kleiner und weiter außen
+const SECOND := Vector3(0.19, -0.02, -0.12)
+const SECOND_SIZE := 0.62
 const DOTS := 24
 ## Ab diesem Tempo (m/s) zählt eine Handbewegung als Wurf.
 const SWING_START := 1.1
@@ -26,9 +29,12 @@ const PUNCH_ANGLE := 45.0
 
 var kart: Kart
 var holding_hand: XRController3D
-var _roulette := 0.0
-var _shown := Items.NONE
+## Restzeit des Item-Roulettes je Platz
+var _roulette: Array[float] = [0.0, 0.0]
+var _shown: Array[int] = [Items.NONE, Items.NONE]
 var _icon: MeshInstance3D
+var _icon_next: MeshInstance3D
+var _holder_next: MeshInstance3D
 var _dots: MultiMeshInstance3D
 var _target: MeshInstance3D
 var _grip_down: Dictionary[XRController3D, bool] = {}
@@ -50,6 +56,9 @@ func setup(p_kart: Kart) -> void:
 		[Toon.pill(0.025, 0.4), Toon.at(0, -0.28, 0), Color(0.3, 0.3, 0.4)]])
 	_icon = MeshInstance3D.new()
 	add_child(_icon)
+	_icon_next = MeshInstance3D.new()
+	add_child(_icon_next)
+	_holder_next = Toon.instance(holder.mesh, self)
 
 	var dot := Toon.ball(0.07)
 	dot.radial_segments = 8
@@ -71,24 +80,29 @@ func setup(p_kart: Kart) -> void:
 	_show_aim(false)
 
 
-## Startet das Item-Roulette. false, wenn schon ein Item da ist.
-func receive(type: int) -> bool:
-	if kart.item != Items.NONE:
+## Startet das Item-Roulette auf dem freien Platz. false, wenn beide belegt sind.
+## Geklautes (uses > 0) ist sofort bereit.
+func receive(type: int, uses := 0) -> bool:
+	var slot := 0 if kart.item == Items.NONE else 1
+	if not kart.give(type, uses):
 		return false
-	kart.item = type
-	_roulette = ROULETTE_TIME
+	_roulette[slot] = ROULETTE_TIME if uses == 0 else 0.0
 	Sounds.play(self, "item")
 	return true
 
 
 func ready_item() -> int:
-	return kart.item if _roulette <= 0.0 else Items.NONE
+	return kart.item if _roulette[0] <= 0.0 else Items.NONE
 
 
 func update(delta: float) -> void:
 	_clock += delta
 	var side := 1.0 if GameSettings.strong_hand_right else -1.0
 	holder.position = (HOLDER_BIKE if kart.vehicle == 1 else HOLDER) * Vector3(side, 1, 1)
+	_holder_next.position = holder.position + SECOND * Vector3(side, 1, 1)
+	_holder_next.scale = Vector3.ONE * SECOND_SIZE
+	_icon_next.position = _holder_next.position + Vector3.UP * 0.012 * sin(_clock * 3.0 + 1.0)
+	_icon_next.basis = Basis(Vector3.UP, _clock * 2.0).scaled(Vector3.ONE * 0.17 * SECOND_SIZE)
 	_update_roulette(delta)
 	if holding_hand and not holding_hand.get_has_tracking_data():
 		_put_back()
@@ -103,28 +117,33 @@ func update(delta: float) -> void:
 
 
 func _update_roulette(delta: float) -> void:
-	if kart.item == Items.NONE:
-		_show_icon(Items.NONE)
-		label.text = ""
-		return
-	if _roulette > 0.0:
-		_roulette -= delta
-		_show_icon(int(_roulette * 12.0) % Items.NAMES.size())
-		if _roulette > 0.0:
+	_roll(0, kart.item, _icon, delta)
+	_roll(1, kart.item_next, _icon_next, delta)
+	var text := Items.title(ready_item())
+	if kart.item_uses > 1 and text != "":
+		text += "  x%d" % kart.item_uses
+	if label.text != text:
+		label.text = text
+
+
+func _roll(slot: int, type: int, icon: MeshInstance3D, delta: float) -> void:
+	if type != Items.NONE and _roulette[slot] > 0.0:
+		_roulette[slot] -= delta
+		if _roulette[slot] > 0.0:
+			_show_icon(slot, icon, int(_roulette[slot] * 12.0) % Items.NAMES.size())
 			return
-		kart.strong_hand().trigger_haptic_pulse("haptic", 0.0, 0.6, 0.1, 0.0)
+		kart.strong_hand().trigger_haptic_pulse("haptic", 0.0, 0.6 if slot == 0 else 0.3, 0.1, 0.0)
 		Sounds.play(self, "ready")
-	_show_icon(kart.item)
-	label.text = Items.NAMES[kart.item]
+	_show_icon(slot, icon, type)
 
 
-func _show_icon(type: int) -> void:
-	if type == _shown:
+func _show_icon(slot: int, icon: MeshInstance3D, type: int) -> void:
+	if type == _shown[slot]:
 		return
-	_shown = type
-	_icon.visible = type != Items.NONE
+	_shown[slot] = type
+	icon.visible = type != Items.NONE
 	if type != Items.NONE:
-		_icon.mesh = Items.mesh(type)
+		icon.mesh = Items.mesh(type)
 
 
 func _try_grab() -> void:
@@ -161,8 +180,7 @@ func _update_held() -> void:
 
 	if not Items.is_throwable(kart.item):
 		if release:
-			Items.use(kart.item, kart)
-			_clear()
+			_use()
 		return
 
 	var swing := hand_velocity()
@@ -171,7 +189,7 @@ func _update_held() -> void:
 	if swinging:
 		throw = _swing_velocity(kart.global_basis * swing)
 	else:
-		throw = Items.throw_velocity(-aim_node(holding_hand).global_basis.z, kart)
+		throw = Items.throw_velocity(-aim_node(holding_hand).global_basis.z, kart, Items.power(kart.item))
 	if kart.item == Items.GLOVE:
 		throw = _help_aim(throw.normalized(), PUNCH_ANGLE, ItemShot.PUNCH_RANGE + 2.0)
 		swinging = true # keine Wurfbahn, der Schlag geht geradeaus
@@ -202,9 +220,9 @@ func hand_velocity() -> Vector3:
 func _swing_velocity(swing: Vector3) -> Vector3:
 	var power := clampf(swing.length() * SWING_POWER, SWING_MIN, SWING_MAX)
 	var dir := swing.normalized()
-	if GameSettings.aim_help and kart.item != Items.SLIME:
+	if GameSettings.aim_help:
 		dir = _help_aim(dir)
-	return Items.throw_velocity(dir, kart, power / Items.THROW_SPEED)
+	return Items.throw_velocity(dir, kart, power / Items.THROW_SPEED * Items.power(kart.item))
 
 
 ## Dreht den Wurf ein Stück zum Gegner, der am nächsten an der Wurfrichtung liegt.
@@ -262,9 +280,33 @@ func _put_back() -> void:
 
 
 func _clear() -> void:
-	kart.item = Items.NONE
 	holding_hand = null
 	_show_aim(false)
+	var last := kart.item_uses <= 1
+	kart.spend()
+	if last:
+		_move_up()
+
+
+## Der zweite Platz rückt nach vorn, auch mitten im Roulette.
+func _move_up() -> void:
+	_roulette = [_roulette[1], 0.0]
+
+
+## Ein Magnet hat das vordere Item geklaut.
+func lose() -> void:
+	holding_hand = null
+	_show_aim(false)
+	kart.drop_item()
+	_move_up()
+
+
+## Sofort wirkendes Item benutzen. Geht es gerade nicht, liegt es wieder im Halter.
+func _use() -> void:
+	if kart.race.can_drive(kart) and Items.use(kart.item, kart):
+		_clear()
+	else:
+		_put_back()
 
 
 ## Desktop-Test ohne Brille: Leertaste wirft nach vorne, X nach hinten.
@@ -275,7 +317,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	if Items.is_throwable(kart.item):
 		var dir := kart.forward() * (-1.0 if event.physical_keycode == KEY_X else 1.0) + Vector3.UP * 0.25
-		kart.race.throw_item(kart, kart.item, kart.global_position + Vector3.UP, Items.throw_velocity(dir.normalized(), kart))
+		kart.race.throw_item(kart, kart.item, kart.global_position + Vector3.UP, Items.throw_velocity(dir.normalized(), kart, Items.power(kart.item)))
+		_clear()
 	else:
-		Items.use(kart.item, kart)
-	_clear()
+		_use()
