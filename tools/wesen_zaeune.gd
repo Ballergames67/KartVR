@@ -1,12 +1,13 @@
 extends "res://tools/wesen_modelle.gd"
-## Vierzehn weitere Banden mit echten Einzelteilen. Die Fahrbahn liegt bei -X, ein Teil ist so lang wie Props.BARRIER_GAP,
+## Zwanzig weitere Banden mit echten Einzelteilen. Die Fahrbahn liegt bei -X, ein Teil ist so lang wie Props.BARRIER_GAP,
 ## damit sie lückenlos stehen. Die grobe Fassung für die Ferne bleibt die alte.
 
 const STAHL := Color("#a9b1bd")
 
 
 func _init() -> void:
-	for name_ in ["leitplanke", "neon", "modul", "western", "kristall", "bausteine", "absperrung", "eis", "buecher", "asche", "rope", "tempel", "zaun", "eisen"]:
+	for name_ in ["leitplanke", "neon", "modul", "western", "kristall", "bausteine", "absperrung", "eis", "buecher", "asche", "rope", "tempel", "zaun", "eisen",
+			"star", "leuchtstein", "energie", "mine", "basar", "basalt"]:
 		fern["barrier_" + name_] = 0
 
 
@@ -591,3 +592,235 @@ func m_barrier_eisen(b: M) -> void:
 				var a := k * 0.55
 				way.append(Vector3(-0.035, 0.76, m + s * 0.11) + Vector3(0, sin(a), s * cos(a)) * (0.1 - 0.0065 * k))
 			_rohr(b, way, 0.013, copper.darkened(0.1), 0, 0.6, 5)
+
+
+## Schmaler Reif, sparsamer als b.ring.
+func _reif(b: M, at: Vector3, r: float, thick: float, axis: Vector3, c: Color, skin: int, gloss := 0.0, segments := 12) -> void:
+	var s := axis.cross(Vector3.RIGHT if absf(axis.x) < 0.9 else Vector3.FORWARD).normalized()
+	var t := s.cross(axis.normalized())
+	_rohr(b, range(segments + 1).map(func(i: int) -> Vector3: return at + (s * cos(TAU * i / segments) + t * sin(TAU * i / segments)) * r), thick, c, skin, gloss, 4)
+
+
+## Fünfzackiger Stern mit gewölbten Flächen, Blick entlang x.
+func _stern(b: M, at: Vector3, r: float, deep: float, c: Color, gloss: float) -> void:
+	for i in 10:
+		var p: Array[Vector3] = []
+		for k: int in [i, i + 1]:
+			var a := PI / 2.0 + TAU * k / 10.0
+			var wide := r if k % 2 == 0 else r * 0.47
+			p.append(Vector3(0, sin(a) * wide, cos(a) * wide))
+		for side: float in [-1.0, 1.0]:
+			var mid := at + Vector3(side * deep, 0, 0)
+			var rim: Array[Vector3] = []
+			for q in p:
+				rim.append(at + Vector3(side * deep * 0.3, 0, 0) + q)
+			var n := (rim[1] - rim[0]).cross(mid - rim[0]).normalized()
+			_flaeche(b, [rim[0], rim[1], mid], n if n.x * side > 0.0 else -n, c.lightened(0.18) if i % 2 == 0 else c, 0, gloss)
+		var out := Vector3(0, p[0].y + p[1].y, p[0].z + p[1].z).normalized()
+		_flaeche(b, [at + p[0] + Vector3(-deep * 0.3, 0, 0), at + p[1] + Vector3(-deep * 0.3, 0, 0), at + p[1] + Vector3(deep * 0.3, 0, 0), at + p[0] + Vector3(deep * 0.3, 0, 0)], out, c.darkened(0.12), 0, gloss)
+
+
+func m_barrier_star(b: M) -> void:
+	var gold := Color("#e8c25a")
+	var night := Color("#5b4fae")
+	for i in 2:
+		var z := -1.0 + i * 2.0
+		b.lathe_at(Vector3(0, 0, z), [Vector2(0.24, 0), Vector2(0.25, 0.05), Vector2(0.19, 0.09), Vector2(0.13, 0.16), Vector2(0.075, 0.24), Vector2(0.06, 0.42), Vector2(0.085, 0.46), Vector2(0.06, 0.5), Vector2(0.055, 0.64), Vector2(0.09, 0.68), Vector2(0.03, 0.74), Vector2(0, 0.75)], 14, night, 0, 0.7)
+		for y: float in [0.07, 0.46, 0.68]:
+			_reif(b, Vector3(0, y, z), 0.225 if y < 0.1 else 0.085, 0.014, Vector3.UP, gold, 0, 0.85, 14)
+		b.move(6, Vector3(0, 0.7, z), 1.1, 0.07, i * 1.7)
+		_stern(b, Vector3(0, 1.0, z), 0.3, 0.1, Color("#ffd85a"), -1.0)
+		_reif(b, Vector3(0, 1.0, z), 0.36, 0.014, Vector3.RIGHT, gold, 0, 0.85, 22)
+		b.move(0)
+	# Leuchtröhren in goldenen Schellen, dazwischen eine Kette kleiner Sterne
+	for rail: Array in [[0.57, Color("#ff9ae0")], [0.34, Color("#7aeaff")]]:
+		_rohr(b, [Vector3(-0.1, rail[0], -2.02), Vector3(-0.1, rail[0], 2.02)], 0.045, rail[1], 0, -1.0, 8)
+		for z: float in [-1.0, 1.0]:
+			_rohr(b, [Vector3(-0.1, rail[0], z - 0.06), Vector3(-0.1, rail[0], z + 0.06)], 0.062, gold, 0, 0.85, 10)
+			b.rod(Vector3(-0.1, rail[0], z), Vector3(0, rail[0], z), 0.025, 0.025, gold, 0, 0.85, 6)
+	for i in 8:
+		var z := -1.75 + i * 0.5
+		if absf(absf(z) - 1.0) < 0.2:
+			continue
+		b.move(13, Vector3.ZERO, 1.6, 0.0, i * 0.8)
+		_stern(b, Vector3(-0.1, 0.455, z), 0.075, 0.03, [Color("#fff2b0"), Color("#d8c8ff")][i % 2], -1.0)
+	b.move(0)
+
+
+func m_barrier_leuchtstein(b: M) -> void:
+	_brocken(b, 6, 3.0, Color("#6f7fae"), 1, 0.1, 0.26, 7)
+	for i in 5:   # Schneehauben
+		b.blob(Vector3(0.03 * sin(i * 2.0), 0.24 + 0.03 * sin(i * 3.1), -1.22 + i * 0.6), Vector3(0.17, 0.07, 0.27), Color("#f2f7fd"), 5, 0.0, 0.25, i, 0.6)
+	var tones: Array[Color] = [Color("#9affdc"), Color("#a8b4ff"), Color("#ffa8f0"), Color("#8ae6ff"), Color("#c8a8ff")]
+	for i in 13:
+		var z := -1.38 + i * 0.23
+		var tall := 0.3 + 0.62 * absf(sin(i * 1.83 + 0.9))
+		var x := 0.09 * sin(i * 3.1)
+		_kristall(b, Vector3(x, 0.1, z), Vector3(x * 2.2, 0.16 + tall, z + 0.12 * sin(i * 2.3)), 0.055 + 0.055 * tall, tones[i % 5], -1.0 if i % 3 != 2 else 0.9, i + 3)
+	for i in 5:
+		b.move(11, Vector3(0, 0.4, -1.2 + i * 0.6), 0.35, 0.8, i * 0.21)
+		b.blob(Vector3(0.08 * sin(i * 2.0), 0.45, -1.2 + i * 0.6), Vector3.ONE * 0.018, tones[i], 0, -1.0, 0.0, 0, 0.3)
+	b.move(0)
+
+
+func m_barrier_energie(b: M) -> void:
+	var hull := Color("#3a3f86")
+	var steel := Color("#cdd3ea")
+	for i in 2:
+		var z := -0.8 + i * 1.6
+		b.lathe_at(Vector3(0, 0, z), [Vector2(0.24, 0), Vector2(0.25, 0.06), Vector2(0.2, 0.12), Vector2(0.12, 0.15), Vector2(0, 0.15)], 14, steel, 0, 0.7)
+		b.lathe_at(Vector3(0, 0.13, z), [Vector2(0.1, 0), Vector2(0.1, 0.16), Vector2(0.075, 0.19), Vector2(0.075, 0.42), Vector2(0.1, 0.45), Vector2(0.1, 0.66), Vector2(0.13, 0.7), Vector2(0.13, 0.76), Vector2(0.05, 0.79), Vector2(0, 0.79)], 12, hull, 0, 0.6)
+		for y: float in [0.34, 0.41, 0.48]:   # Spulen
+			_reif(b, Vector3(0, y, z), 0.1, 0.022, Vector3.UP, Color("#e08a4a"), 0, 0.8, 14)
+		_reif(b, Vector3(0, 0.86, z), 0.135, 0.016, Vector3.UP, Color("#6af0ff"), 0, -1.0, 16)
+		for k in 6:
+			var a := TAU * k / 6.0
+			_stift(b, Vector3(cos(a) * 0.19, 0.11, z + sin(a) * 0.19), Vector3.UP, 0.02, 0.02, Color("#8f97bd"), 0, 0.8)
+		for k in 3:   # Greifer um die Kugel
+			var a := TAU * k / 3.0 + 0.5
+			var d := Vector3(cos(a), 0, sin(a))
+			var foot := Vector3(0, 0.88, z)
+			_rohr(b, [foot + d * 0.1, foot + d * 0.17 + Vector3.UP * 0.07, foot + d * 0.17 + Vector3.UP * 0.17, foot + d * 0.1 + Vector3.UP * 0.25], 0.018, steel, 0, 0.8, 6)
+		b.move(10, Vector3(0, 1.04, z), 2.2, 0.07, i * 1.5)
+		b.blob(Vector3(0, 1.04, z), Vector3.ONE * 0.12, Color("#ff8af0"), 0, -1.0, 0.0, 0, 0.8)
+		b.move(0)
+	# Drei Strahlen aus je zwei umeinander laufenden Fäden, an den Enden nahtlos
+	for k in 3:
+		var y: float = [0.32, 0.55, 0.78][k]
+		var tone: Color = [Color("#6af0ff"), Color("#c58aff"), Color("#6af0ff")][k]
+		for part in 2:
+			var way := range(25).map(func(i: int) -> Vector3:
+				var a := TAU * i / 6.0 + part * PI
+				return Vector3(-0.05 + 0.045 * cos(a), y + 0.045 * sin(a) + 0.03 * sin(TAU * i / 24.0), -1.61 + 3.22 * i / 24.0))
+			_rohr(b, way, 0.016 if part else 0.026, tone if part == 0 else tone.lightened(0.45), 0, -1.0, 4)
+
+
+func m_barrier_mine(b: M) -> void:
+	var wood := Color("#7d5836")
+	var iron := Color("#565a6a")
+	for i in 2:
+		var z := -0.95 + i * 1.9
+		_stamm(b, Vector3(0.06, -0.08, z), Vector3(0.06, 1.0, z), 0.125, 0.115, wood.darkened(0.18), wood.lightened(0.2), 3 + i, 8, 11)
+		for y: float in [0.94, 0.12]:
+			_reif(b, Vector3(0.06, y, z), 0.125, 0.018, Vector3.UP, iron, 0, 0.6, 14)
+		_rohr(b, [Vector3(0.12, 0.7, z), Vector3(0.42, 0.0, z)], 0.055, wood.darkened(0.1), 2, 0.0, 7)
+	# Bohlen mit Fugen, Kerben und Nägeln
+	for row in 3:
+		var y: float = [0.24, 0.5, 0.76][row]
+		var split: float = [0.25, -0.35, 0.1][row]
+		for part in 2:
+			var from := -1.5 if part == 0 else split + 0.012
+			var to := split - 0.012 if part == 0 else 1.5
+			var tone := wood.lightened(0.06 * sin(row * 2.0 + part * 3.0))
+			_kasten(b, Vector3(-0.1, y + 0.012 * sin(row * 3.0 + part), (from + to) / 2.0), Vector3(0.075, 0.21, to - from), tone, 2, 0.0, Vector3(0.012 * sin(row * 5.0 + part * 2.0), 0, 0), 0.016)
+		for z: float in [-0.95, 0.95]:
+			for d: float in [-0.055, 0.055]:
+				_stift(b, Vector3(-0.138, y + d, z + d * 0.5), Vector3.LEFT, 0.018, 0.012, iron, 0, 0.7)
+	# Grubenlampe
+	b.rod(Vector3(-0.02, 0.98, -0.95), Vector3(-0.2, 1.02, -0.95), 0.014, 0.014, iron, 0, 0.6, 5)
+	b.move(6, Vector3(-0.2, 1.02, -0.95), 1.6, 0.14)
+	_reif(b, Vector3(-0.2, 0.96, -0.95), 0.045, 0.008, Vector3.BACK, iron, 0, 0.6, 10)
+	b.lathe_at(Vector3(-0.2, 0.66, -0.95), [Vector2(0.075, 0), Vector2(0.08, 0.04), Vector2(0.055, 0.06), Vector2(0, 0.06)], 10, Color("#c9963c"), 0, 0.8)
+	b.blob(Vector3(-0.2, 0.79, -0.95), Vector3(0.05, 0.075, 0.05), Color("#ffd27a"), 0, -1.0, 0.0, 0, 0.45)
+	b.lathe_at(Vector3(-0.2, 0.86, -0.95), [Vector2(0.085, 0), Vector2(0.07, 0.03), Vector2(0.03, 0.06), Vector2(0, 0.065)], 10, Color("#c9963c"), 0, 0.8)
+	for k in 4:
+		var a := TAU * k / 4.0 + 0.4
+		b.rod(Vector3(-0.2 + cos(a) * 0.066, 0.7, -0.95 + sin(a) * 0.066), Vector3(-0.2 + cos(a) * 0.066, 0.87, -0.95 + sin(a) * 0.066), 0.007, 0.007, iron, 0, 0.6, 4)
+	b.move(0)
+	# Schiene am Fuß, Schwellen, Gold und Geröll
+	for x: float in [-0.34, -0.2]:
+		_zug(b, [Vector2(x - 0.03, 0.0), Vector2(x + 0.03, 0.0), Vector2(x + 0.012, 0.03), Vector2(x + 0.022, 0.075), Vector2(x - 0.022, 0.075), Vector2(x - 0.012, 0.03)], -1.5, 1.5, iron.lightened(0.15), 0, 0.7)
+	for i in 5:
+		_kasten(b, Vector3(-0.27, -0.005, -1.2 + i * 0.6), Vector3(0.3, 0.05, 0.12), wood.darkened(0.25), 2, 0.0, Vector3(0, 0.04 * sin(i * 3.0), 0), 0.012)
+	for i in 7:
+		var gold := i % 2 == 0
+		b.blob(Vector3(0.18 + 0.08 * sin(i * 2.0), 0.05, -1.3 + i * 0.43), Vector3(0.1, 0.08, 0.11), Color("#f0b83a") if gold else Color("#6a5c58"), 0 if gold else 1, 0.8 if gold else 0.0, 0.4, i, 0.4)
+
+
+func m_barrier_basar(b: M) -> void:
+	var wood := Color("#6e4a2c")
+	var brass := Color("#d8a548")
+	for z: float in [-1.42, 1.42]:
+		b.lathe_at(Vector3(0, 0, z), [Vector2(0.11, 0), Vector2(0.115, 0.05), Vector2(0.06, 0.1), Vector2(0.05, 0.3), Vector2(0.065, 0.34), Vector2(0.05, 0.38), Vector2(0.045, 0.85), Vector2(0.065, 0.89), Vector2(0.04, 0.95), Vector2(0, 0.96)], 10, wood, 2, 0.2)
+		b.blob(Vector3(0, 1.03, z), Vector3(0.075, 0.085, 0.075), brass, 0, 0.85, 0.0, 0, 0.6)
+		b.spike(Vector3(0, 1.09, z), Vector3(0, 1.2, z), 0.025, brass, 0, 0.85, 7)
+		for y: float in [0.34, 0.89]:
+			_reif(b, Vector3(0, y, z), 0.062, 0.012, Vector3.UP, brass, 0, 0.85, 12)
+	var hang := func(z: float) -> float: return 0.86 - 0.1 * (1.0 - pow(z / 1.42, 2.0))
+	_rohr(b, range(15).map(func(i: int) -> Vector3: return Vector3(-0.02, hang.call(-1.42 + 2.84 * i / 14.0), -1.42 + 2.84 * i / 14.0)), 0.02, Color("#d2b47a"), 13, 0.0, 6)
+	# Gewebte Bahn in Falten: Streifen, Borte und Rauten
+	var stripes: Array[Color] = [Color("#b02e34"), Color("#efe2c6"), Color("#1f6f86"), Color("#efe2c6"), Color("#d98a2c"), Color("#efe2c6")]
+	var gold := Color("#e6bf62")
+	var cloth := func(side: float) -> void:
+		b.grid(12 if side > 0.0 else 3, 56 if side > 0.0 else 28, func(u: float, v: float) -> Vector3:
+			var z := lerpf(-1.36, 1.36, u)
+			return Vector3(-0.02 + 0.035 * sin(u * 34.0) * (0.35 + 0.65 * v) + side * 0.004, lerpf(hang.call(z) - 0.01, 0.13 + 0.012 * sin(u * 34.0 + 1.0), v), z), Color.WHITE, 13, 0.0, func(u: float, v: float) -> Color:
+				var col := roundi(u * 56)
+				var row := roundi(v * 12)
+				if side < 0.0: return gold if row in [0, 12] else stripes[(mini(col, 55) / 5) % 6]
+				if row <= 1 or row >= 11: return gold
+				if row == 2 or row == 10: return Color("#7c2430") if col % 2 == 0 else gold
+				var tone := stripes[(col / 5) % 6]
+				var d := absi(col % 10 - 7) + absi(row - 6)
+				return gold if d == 2 else (Color("#7c2430") if d < 2 else tone))
+	b.move(6, Vector3(0, 0.85, 0), 0.9, 0.035)
+	cloth.call(1.0)
+	b.inside = true
+	cloth.call(-1.0)
+	b.inside = false
+	for i in 16:   # Troddeln
+		var z := -1.32 + i * 0.176
+		var x := -0.02 + 0.035 * sin((z + 1.36) / 2.72 * 34.0)
+		b.rod(Vector3(x, 0.14, z), Vector3(x, 0.04, z), 0.012, 0.024, gold if i % 2 == 0 else Color("#b02e34"), 13, 0.0, 4)
+	b.move(0)
+	# Tonkrug und Gewürzsäcke dahinter
+	b.lathe_at(Vector3(0.3, 0, 0.85), [Vector2(0.09, 0), Vector2(0.17, 0.14), Vector2(0.18, 0.24), Vector2(0.1, 0.38), Vector2(0.075, 0.43), Vector2(0.11, 0.47), Vector2(0.08, 0.46), Vector2(0, 0.4)], 14, Color("#b8683c"), 1, 0.15)
+	_reif(b, Vector3(0.3, 0.25, 0.85), 0.18, 0.012, Vector3.UP, Color("#efe2c6"), 1, 0.0, 14)
+	for i in 2:
+		var at := Vector3(0.32, 0.14, -0.7 + i * 0.42)
+		b.blob(at, Vector3(0.18, 0.17, 0.18), Color("#c8ab7a"), 13, 0.0, 0.12, i, 0.7)
+		_reif(b, at + Vector3.UP * 0.13, 0.12, 0.03, Vector3.UP, Color("#b4966a"), 13, 0.0, 12)
+		b.blob(at + Vector3.UP * 0.14, Vector3(0.115, 0.075, 0.115), [Color("#e0861e"), Color("#a82c1c")][i], 4, 0.0, 0.08, i, 0.5)
+
+
+func m_barrier_basalt(b: M) -> void:
+	# Sechseckige Säulen in zwei Reihen, in den Fugen glüht Lava
+	var stone := Color("#3f3a4c")
+	for row in 2:
+		for i in 7 - row:
+			var z := -0.96 + i * 0.32 + row * 0.16
+			var x := -0.13 + row * 0.27
+			var tall := 0.62 + 0.34 * absf(sin(i * 2.3 + row * 1.1 + 0.5)) + row * 0.16
+			var tone := stone.lightened(0.07 * sin(i * 3.0 + row)).lerp(Color("#5a4a5e"), 0.2 * (i % 2))
+			var spots: Array[Vector3] = []
+			for k in 6:
+				var a := TAU * k / 6.0 + PI / 6.0
+				spots.append(Vector3(cos(a) * 0.172, 0, sin(a) * 0.172))
+			var tilt := Vector3(0.03 * sin(i * 4.0), 0, 0.03 * cos(i * 3.0))
+			for k in 6:
+				var p := spots[k]
+				var q := spots[(k + 1) % 6]
+				var n := (p + q).normalized()
+				var foot := Vector3(x, -0.06, z)
+				var before := 0.0
+				for part in 3:   # Querrisse
+					var high: float = tall * [0.36, 0.7, 1.0][part]
+					var wide: float = 1.0 - 0.05 * part
+					var up := foot + Vector3.UP * high + tilt * high
+					var low := foot + Vector3.UP * before + tilt * before
+					_flaeche(b, [low + p * wide, low + q * wide, up + q * wide, up + p * wide], n, tone.darkened(0.05 * part * (k % 2)), 1, 0.12)
+					before = high
+				var top := foot + Vector3.UP * tall + tilt * tall
+				_flaeche(b, [top + p * 0.975, top + q * 0.975, top + q * 0.8 + Vector3.UP * 0.03, top + p * 0.8 + Vector3.UP * 0.03], (n + Vector3.UP).normalized(), tone.lightened(0.18), 1, 0.12)
+				_flaeche(b, [top + p * 0.8 + Vector3.UP * 0.03, top + q * 0.8 + Vector3.UP * 0.03, top + Vector3.UP * 0.02], Vector3.UP, tone.lightened(0.1), 1, 0.12)
+	# Glutadern vor den Fugen
+	for i in 6:
+		var z := -0.8 + i * 0.32
+		var high := 0.32 + 0.2 * absf(sin(i * 1.7))
+		_rohr(b, range(6).map(func(k: int) -> Vector3: return Vector3(-0.215 + 0.012 * sin(k * 2.0 + i), 0.02 + high * k / 5.0, z + 0.014 * sin(k * 2.6 + i))), 0.028, Color("#ff7a1c"), 0, -1.0, 5, func(_u: float, v: float) -> float: return 1.0 - 0.75 * v)
+	for i in 6:
+		b.blob(Vector3(-0.33, 0.0, -0.9 + i * 0.36), Vector3(0.12, 0.06 + 0.02 * (i % 3), 0.17), Color("#ff8a24") if i % 3 == 1 else stone.darkened(0.15), 0 if i % 3 == 1 else 1, -1.0 if i % 3 == 1 else 0.1, 0.35, i, 0.4)
+	for i in 3:
+		b.move(11, Vector3(-0.25, 0.3, -0.6 + i * 0.6), 0.55, 0.9, i * 0.33)
+		b.blob(Vector3(-0.25, 0.3, -0.6 + i * 0.6), Vector3.ONE * 0.016, Color("#ffb04a"), 0, -1.0, 0.0, 0, 0.3)
+	b.move(0)
