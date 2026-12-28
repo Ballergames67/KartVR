@@ -34,6 +34,7 @@ const SPINNING := {windmill = [Vector3(0, 10.4, 3.0), 0.7], wheel = [Vector3(0, 
 var track: Track
 var spec: Dictionary
 var _rng := RandomNumberGenerator.new()
+static var _far_shader: Shader
 ## Grate und Rinnen im Gelände abseits der Strecke, Rippen und Absätze an Felshängen
 var _ridges := _noise(FastNoiseLite.FRACTAL_RIDGED, 0.0085, 4, 3)
 var _ribs := _noise(FastNoiseLite.FRACTAL_RIDGED, 0.05, 2, 8)
@@ -775,9 +776,10 @@ func _backdrop() -> void:
 	if node.mesh.has_meta("ferne"):
 		var layer: float = node.mesh.get_meta("ferne")
 		var material := ShaderMaterial.new()
-		var shader := Shader.new()
-		shader.code = Toon.styled(preload("res://shaders/ground.gdshader"), 20).code.replace("specular_disabled;", "specular_disabled, fog_disabled;")
-		material.shader = shader
+		if _far_shader == null:   # einmal für alle Strecken, sonst übersetzt ihn die Brille bei jedem Laden neu
+			_far_shader = Shader.new()
+			_far_shader.code = Toon.styled(preload("res://shaders/ground.gdshader"), 20).code.replace("specular_disabled;", "specular_disabled, fog_disabled;")
+		material.shader = _far_shader
 		material.set_shader_parameter("nebel", spec.get("fog_color", spec.sky[1]))
 		material.set_shader_parameter("nebel_dichte", spec.fog * 0.45)
 		material.set_shader_parameter("ferne", layer)

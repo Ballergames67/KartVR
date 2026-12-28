@@ -122,6 +122,8 @@ var _size := 1.0
 var _shadow: MeshInstance3D
 static var _shadow_mesh: ArrayMesh
 var _horn: Label3D
+var _horn_tween: Tween
+var _honked := -1000
 
 
 func setup(p_race: Race, start_distance: float, start_lateral: float) -> void:
@@ -235,8 +237,10 @@ func pace_factor() -> float:
 ## Jede Figur hupt in ihrer eigenen Tonlage, Motorräder höher. Andere hört man nur in der Nähe.
 func honk() -> void:
 	var far := 0.0 if self == race.kart else global_position.distance_to(race.kart.global_position)
-	if far > 60.0:
+	var now := Time.get_ticks_msec()
+	if far > 60.0 or now - _honked < 200:
 		return
+	_honked = now
 	Sounds.play(self, "horn", -11.0 - far * 0.4, (1.25 if vehicle == 1 else 0.86) * (1.0 + (character % 7) * 0.05))
 	if self == race.kart:
 		return
@@ -254,10 +258,12 @@ func honk() -> void:
 	_horn.position = Vector3(0.7, 2.1, 0)
 	_horn.scale = Vector3.ONE * 0.2
 	_horn.visible = true
-	var tween := _horn.create_tween()
-	tween.tween_property(_horn, "scale", Vector3.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tween.parallel().tween_property(_horn, "position:y", 2.6, 0.5).set_ease(Tween.EASE_OUT)
-	tween.tween_callback(_horn.hide).set_delay(0.2)
+	if _horn_tween:
+		_horn_tween.kill()
+	_horn_tween = _horn.create_tween()
+	_horn_tween.tween_property(_horn, "scale", Vector3.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_horn_tween.parallel().tween_property(_horn, "position:y", 2.6, 0.5).set_ease(Tween.EASE_OUT)
+	_horn_tween.tween_callback(_horn.hide).set_delay(0.2)
 
 
 # --- Kunststücke ---
@@ -311,6 +317,11 @@ func drop_item() -> void:
 
 func velocity() -> Vector3:
 	return -global_basis.z * speed
+
+
+## Gefahrene Strecke, auf die das Ziel gewertet wird. Bei Mitspielern nur, was sie selbst gemeldet haben.
+func known_distance() -> float:
+	return distance
 
 
 # --- Abkürzungen ---
@@ -369,6 +380,15 @@ func fall(push: Vector3) -> void:
 	_fall_push = push
 	for left in ["spin_left", "boost_left", "kick_left", "rocket_left", "gps_left", "draft", "_shove", "speed"]:
 		set(left, 0.0)
+	_end_leap()
+
+
+## Der Sprung ist vorbei, ohne Landung: kein Kunststück mehr offen.
+func _end_leap() -> void:
+	_cut_air = false
+	_airborne = false
+	_tricked = false
+	trick_left = 0.0
 
 
 func _fall_step(delta: float) -> void:

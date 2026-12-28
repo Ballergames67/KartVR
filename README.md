@@ -119,13 +119,13 @@ Beide Schübe bringen 26 m/s, ein Turbo 31 m/s.
 
 **Raketenstart:** Wer das Gas erst drückt, wenn im Countdown die 1 steht, schießt los. Zu früh gedrückt gibt es keinen Schub.
 
-**Tricks:** In der Luft B oder Y drücken, also beim Jetski über Rampen und auf Abkürzungen mit Sprung. Das Fahrzeug dreht sich einmal, und die Landung gibt 1,7 Sekunden Schub statt 0,8. Computergegner können das auch.
+**Tricks:** In der Luft B oder Y drücken, also beim Jetski über Rampen und auf Abkürzungen mit Sprung. Das Fahrzeug dreht sich einmal, und die Landung gibt 1,7 Sekunden Schub statt 0,8 beim Jetski und 0,4 auf Abkürzungen. Computergegner können das auch.
 
 **Rückmeldung:** Randsteine rattern in der Hand, der Fahrtwind wird mit dem Tempo lauter und im Windschatten noch lauter, und beim Überholen gibt es einen kurzen Ton.
 
 ## Bestzeiten
 
-Das Spiel merkt sich je Strecke die beste Runde und das beste Rennen je Rundenzahl, nur auf der eigenen Brille (`scripts/records.gd`, Datei `rekorde.cfg`). Eine neue Bestzeit wird im Rennen gemeldet.
+Das Spiel merkt sich je Strecke die beste Runde und das beste Rennen je Rundenzahl, nur auf der eigenen Brille (`scripts/records.gd`, Datei `rekorde.cfg`). Eine neue Bestzeit steht im Ergebnis, bei mehreren Runden wird sie auch im Rennen gemeldet. Die Uhr läuft ab „LOS!“.
 
 ## Items
 

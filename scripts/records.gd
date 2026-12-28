@@ -29,4 +29,5 @@ static func add(track: String, kind: String, seconds: float) -> bool:
 
 
 static func text(seconds: float) -> String:
-	return "%d:%05.2f" % [int(seconds) / 60, fmod(seconds, 60.0)]
+	var cents := roundi(seconds * 100.0)
+	return "%d:%02d.%02d" % [cents / 6000, cents / 100 % 60, cents % 100]

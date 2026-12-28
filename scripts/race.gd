@@ -61,7 +61,7 @@ var _end_wait := 0.0
 var _last_lap := false
 ## Zeiten der eigenen Runden, und ob es neue Bestzeiten waren
 var lap_times: Array[float] = []
-var race_record := false
+var new_record := false
 var _lap_start := 0.0
 var _lap_record := false
 var _status_wait := 0.0
@@ -101,24 +101,26 @@ static func signature() -> String:
 
 ## Bots vorn, Spieler dahinter.
 func _line_up() -> void:
-	var bots := Net.bot_count()
+	if not Net.in_race:
+		Net.fix_grid()
+	var bots := Net.grid_bots.size()
 	built = signature()
 	laps = Net.laps
 	teams = Net.teams
-	for slot in bots + Net.players.size():
+	for slot in bots + Net.grid.size():
 		var start := -6.0 - slot * 3.2
 		var side := track.road * (-0.45 if slot % 2 == 0 else 0.45)
 		var player := slot - bots
-		var number := player if player >= 0 else Net.players.size() + slot
+		var number := player if player >= 0 else Net.grid.size() + slot
 		var racer: Racer
-		if player >= 0 and Net.players[player] == Net.my_id():
+		if player >= 0 and Net.grid[player] == Net.my_id():
 			racer = kart
 		elif player < 0 and Net.is_host():
 			racer = Rival.new()
 		else:
 			racer = RemoteRacer.new()
-		racer.id = Net.players[player] if player >= 0 else -1 - slot
-		racer.team = Net.team_of_player(racer.id) if player >= 0 else Net.bot_team(slot)
+		racer.id = Net.grid[player] if player >= 0 else -1 - slot
+		racer.team = Net.team_of_player(racer.id) if player >= 0 else Net.grid_bots[slot]
 		racer.vehicle = Net.vehicle_of(racer.id) if player >= 0 else int(number % 3 == 1)
 		racer.title = Net.player_name(racer.id) if player >= 0 else ""
 		var color := _color(number, racer.team)
@@ -136,11 +138,15 @@ func _line_up() -> void:
 		elif racer is RemoteRacer:
 			racer.setup_model(color, KartModel.body_number(Net.body_of(racer.id)) if player >= 0 else number, player >= 0)
 		racers.append(racer)
+	# Wer während des Ladens gegangen ist, fährt nicht mit. Das Feld bleibt so bei allen gleich.
+	for id in Net.grid:
+		if id not in Net.players:
+			remove_racer(id)
 
 
 ## Computergegner bekommen Figuren, die noch keiner fährt, auf jedem Gerät dieselben.
 func _bot_character(slot: int) -> int:
-	var taken := Net.players.map(Net.character_of)
+	var taken := Net.grid.map(Net.character_of)
 	var free := range(Characters.ALL.size()).filter(func(i: int) -> bool: return i not in taken)
 	# Im Pokal bleiben es über alle Rennen dieselben, sonst passen die Punkte nicht zu den Namen.
 	var start: int = Net.cup_tracks[0] if Net.cup_running() else Net.track_index
@@ -260,6 +266,8 @@ func _process(delta: float) -> void:
 		say("Warte auf Mitspieler ...", 0.5)
 	elif countdown > 0.0:
 		countdown -= delta
+		# Losfahren darf man schon beim „LOS!“, ab da läuft auch die Uhr.
+		race_time = maxf(0.0, 1.0 - countdown)
 		if int(countdown) < _beat:
 			_beat = int(countdown)
 			say((str(int(countdown)) + ("\nJetzt Gas!" if int(countdown) == 1 else "")) if countdown >= 1.0 else "LOS!", 1.0)
@@ -270,7 +278,7 @@ func _process(delta: float) -> void:
 	_check_contacts()
 	if Net.is_host() and not over:
 		for racer in racers:
-			if racer.finish_place == 0 and racer.distance >= laps * track.length:
+			if racer.finish_place == 0 and racer.known_distance() >= laps * track.length:
 				_finished += 1
 				Net.finish(racer.id, _finished)
 	_check_end(delta)
@@ -296,8 +304,9 @@ func _time_laps() -> void:
 	_lap_start = race_time
 	lap_times.append(seconds)
 	_lap_record = Records.add(track.spec.id, "runde", seconds)
+	new_record = new_record or _lap_record
 	if lap_times.size() == laps:
-		race_record = Records.add(track.spec.id, "rennen%d" % laps, race_time)
+		new_record = Records.add(track.spec.id, "rennen%d" % laps, race_time) or new_record
 	elif lap_times.size() + 1 < laps:
 		say("%s\n%s" % ["REKORD!" if _lap_record else "Runde %d" % kart.lap(), _lap_note()], 2.0)
 

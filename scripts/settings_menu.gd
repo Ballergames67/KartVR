@@ -642,7 +642,7 @@ func _build_lobby() -> void:
 		_button(Rect2(right.position.x, FOOT, 400, FOOT_HIGH), "Weiterfahren", close, UiKit.GREEN, 46)
 		if host:
 			_button(Rect2(right.position.x + 420, FOOT, right.size.x - 420, FOOT_HIGH), "Neues Rennen", Net.start_race, UiKit.ORANGE, 44)
-	elif host and race.over and Net.has_next_race():
+	elif host and race.over and Net.cup_goes_on():
 		_button(Rect2(right.position.x, FOOT, 400, FOOT_HIGH), "Neues Rennen", Net.start_race, UiKit.ORANGE, 44)
 		_button(Rect2(right.position.x + 420, FOOT, right.size.x - 420, FOOT_HIGH), "Weiter im Pokal", Net.next_race, UiKit.GREEN, 46)
 		_first = entries.size() - 1
@@ -673,7 +673,7 @@ func _build_results() -> void:
 	kit.header(title, "", UiKit.RED)
 	if not race.lap_times.is_empty():
 		var best := race.lap_times.min() as float
-		sub += "\nBeste Runde %s%s" % [Race.Records.text(best), "  ·  Neue Bestzeit!" if race.race_record or is_equal_approx(best, Race.Records.best(race.track.spec.id)) else ""]
+		sub += "\nBeste Runde %s%s" % [Race.Records.text(best), "  ·  Neue Bestzeit!" if race.new_record else ""]
 	kit.label(Rect2(WINDOW.position.x - 80, 40, WINDOW.size.x + 80, 100), sub, 33, Color.WHITE, HORIZONTAL_ALIGNMENT_RIGHT, null, false, 9)
 
 	var fresh := not kit.still

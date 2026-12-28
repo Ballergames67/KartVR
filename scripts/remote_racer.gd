@@ -4,6 +4,8 @@ extends Racer
 ## Bei Mitspielern bewegen sich Kopf und Hände mit.
 
 const SMOOTH := 14.0
+## So lange fährt er ohne neue Nachricht im selben Tempo weiter, danach rollt er aus.
+const PATIENCE := 0.35
 
 var is_player := false
 var _to_position := Vector3.ZERO
@@ -12,6 +14,9 @@ var _model: Node3D
 ## Kopf, linke Hand, rechte Hand
 var _limbs: Array[Transform3D] = []
 var _limb_goals: Array = []
+## Zeit seit der letzten Nachricht, und die Strecke, die sie gemeldet hat
+var _quiet := 0.0
+var _told := 0.0
 
 
 func setup_model(color: Color, number: int, p_is_player: bool) -> void:
@@ -46,6 +51,8 @@ func receive(s: PackedFloat32Array) -> void:
 	_to_rotation = Quaternion.from_euler(Vector3(s[3], s[4], race.track.roll_at(s[6])))
 	speed = clampf(s[5], -40.0, 60.0)
 	distance = s[6]
+	_told = distance
+	_quiet = 0.0
 	lateral = s[7]
 	spin_left = s[8]
 	boost_left = s[9]
@@ -74,7 +81,11 @@ func velocity() -> Vector3:
 
 
 func _process(delta: float) -> void:
-	# Zwischen zwei Nachrichten mit der letzten Geschwindigkeit weiterrechnen.
+	# Zwischen zwei Nachrichten mit der letzten Geschwindigkeit weiterrechnen. Bleiben sie aus, etwa bei
+	# abgesetzter Brille, hält er an, statt durch die Landschaft ins Ziel zu fahren.
+	_quiet += delta
+	if _quiet > PATIENCE:
+		speed = move_toward(speed, 0.0, 70.0 * delta)
 	_to_position += velocity() * delta
 	distance += speed * delta
 	var weight := 1.0 - exp(-SMOOTH * delta)
@@ -110,6 +121,11 @@ func _follow_ride(delta: float) -> void:
 	rise = lerpf(rise, clampf((height - before) / maxf(delta, 0.001), -8.0, 8.0), 1.0 - exp(-8.0 * delta))
 	_show_shadow()
 	_take_ring()
+
+
+## Ins Ziel kommt er erst, wenn sein Gerät es gemeldet hat.
+func known_distance() -> float:
+	return _told
 
 
 ## Items verwaltet nur das Gerät des Fahrers, was er trägt, steht in receive().

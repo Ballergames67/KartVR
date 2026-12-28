@@ -47,6 +47,10 @@ var lobbies: Dictionary[String, Array] = {}
 var race: Race
 var race_number := 0
 
+## Startfeld des Rennens, wie es beim Start feststand: Spieler, und je Computergegner sein Team
+var grid: Array[int] = [1]
+var grid_bots: Array[int] = []
+var _loading := false
 var _ready_peers: Array[int] = []
 var _ready_wait := 0.0
 var _connect_wait := 0.0
@@ -360,6 +364,17 @@ func next_race() -> void:
 		start_race()
 
 
+## Passt der laufende Pokal noch zur Auswahl in der Lobby?
+func cup_goes_on() -> bool:
+	return has_next_race() and cup >= 0 and TrackList.cup_tracks(cup) == cup_tracks
+
+
+## Hält das Startfeld fest. Wer beim Laden geht, ändert es nicht mehr, sonst stünden auf jedem Gerät andere Gegner.
+func fix_grid() -> void:
+	grid.assign(players)
+	grid_bots.assign(range(bot_count()).map(bot_team))
+
+
 func _launch(track: int) -> void:
 	if active:
 		_begin.rpc(race_number + 1, track, _config())
@@ -382,6 +397,7 @@ func quit_race() -> void:
 func _begin(number: int, track: int, config: Dictionary) -> void:
 	race_number = number
 	_apply(config)
+	fix_grid()
 	track_index = clampi(track, 0, TrackList.ALL.size() - 1)
 	in_race = true
 	_ready_peers.clear()
@@ -390,6 +406,9 @@ func _begin(number: int, track: int, config: Dictionary) -> void:
 
 
 func _reload() -> void:
+	if _loading:
+		return
+	_loading = true
 	var old := race
 	race = null
 	if is_instance_valid(old):
@@ -418,6 +437,7 @@ func _end(number: int, order: PackedInt32Array) -> void:
 ## Meldet, dass die Strecke geladen ist. Der Host startet, sobald alle so weit sind.
 func race_loaded(p_race: Race) -> void:
 	race = p_race
+	_loading = false
 	if in_race:
 		_loaded.rpc_id(1, race_number)
 
@@ -428,19 +448,23 @@ func _loaded(number: int) -> void:
 		return
 	_ready_peers.append(multiplayer.get_remote_sender_id())
 	if race and not race.waiting: # Nachzügler: Das Rennen läuft schon, er darf sofort los.
-		_go.rpc_id(multiplayer.get_remote_sender_id(), race_number)
+		_go.rpc_id(multiplayer.get_remote_sender_id(), race_number, race.countdown, race.race_time)
 	_check_ready()
 
 
 func _check_ready() -> void:
 	if race and race.waiting and (_ready_wait <= 0.0 or players.all(func(id: int) -> bool: return id in _ready_peers)):
-		_go.rpc(race_number)
+		_go.rpc(race_number, race.countdown, race.race_time)
 
 
 @rpc("reliable", "call_local")
-func _go(number: int) -> void:
-	if race and number == race_number:
+func _go(number: int, countdown: float, race_time: float) -> void:
+	if race and number == race_number and race.waiting:
 		race.waiting = false
+		race.countdown = countdown
+		race.race_time = race_time
+		if countdown <= 0.0: # Nachzügler
+			race.say("LOS!", 1.0)
 
 
 # --- Während des Rennens ---
