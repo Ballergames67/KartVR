@@ -1,5 +1,5 @@
 extends "res://tools/wesen_modelle.gd"
-## Zwanzig weitere Banden mit echten Einzelteilen. Die Fahrbahn liegt bei -X, ein Teil ist so lang wie Props.BARRIER_GAP,
+## 29 weitere Banden mit echten Einzelteilen. Die Fahrbahn liegt bei -X, ein Teil ist so lang wie Props.BARRIER_GAP,
 ## damit sie lückenlos stehen. Die grobe Fassung für die Ferne bleibt die alte.
 
 const STAHL := Color("#a9b1bd")
@@ -7,7 +7,8 @@ const STAHL := Color("#a9b1bd")
 
 func _init() -> void:
 	for name_ in ["leitplanke", "neon", "modul", "western", "kristall", "bausteine", "absperrung", "eis", "buecher", "asche", "rope", "tempel", "zaun", "eisen",
-			"star", "leuchtstein", "energie", "mine", "basar", "basalt"]:
+			"star", "leuchtstein", "energie", "mine", "basar", "basalt",
+			"friedhof", "sandstein", "keks", "knochen", "candy", "bambus", "snow", "krallen", "pilz"]:
 		fern["barrier_" + name_] = 0
 
 
@@ -824,3 +825,316 @@ func m_barrier_basalt(b: M) -> void:
 		b.move(11, Vector3(-0.25, 0.3, -0.6 + i * 0.6), 0.55, 0.9, i * 0.33)
 		b.blob(Vector3(-0.25, 0.3, -0.6 + i * 0.6), Vector3.ONE * 0.016, Color("#ffb04a"), 0, -1.0, 0.0, 0, 0.3)
 	b.move(0)
+
+
+func m_barrier_friedhof(b: M) -> void:
+	var stone := Color("#6d6890")
+	var iron := Color("#2c2c3c")
+	for i in 4:   # Sockel aus Quadern, darauf Deckplatten
+		_kasten(b, Vector3(0.012 * sin(i * 3.0), 0.12, -1.125 + i * 0.75), Vector3(0.34, 0.28, 0.735), stone.lightened(0.06 * sin(i * 2.3)), 1, 0.05, Vector3.ZERO, 0.03)
+	for i in 3:
+		_kasten(b, Vector3(0, 0.295, -1.0 + i), Vector3(0.42, 0.085, 0.985), stone.lightened(0.14 + 0.04 * (i % 2)), 1, 0.08, Vector3.ZERO, 0.02)
+	for i in 3:   # Pfeiler
+		_kasten(b, Vector3(0, 0.45 + i * 0.235, -1.26), Vector3(0.36 - 0.015 * (i % 2), 0.225, 0.36 - 0.015 * (i % 2)), stone.lightened(0.05 * (i % 2)), 1, 0.05, Vector3(0, 0.02 * sin(i * 4.0), 0), 0.03)
+	_kasten(b, Vector3(0, 1.055, -1.26), Vector3(0.46, 0.08, 0.46), stone.lightened(0.16), 1, 0.08, Vector3.ZERO, 0.02)
+	# Totenkopf mit leuchtenden Augen auf dem Pfeiler
+	var bone := Color("#d8d2c4")
+	b.blob(Vector3(0, 1.24, -1.26), Vector3(0.14, 0.125, 0.12), bone, 5, 0.1, 0.05, 2, 0.6)
+	_kasten(b, Vector3(-0.09, 1.13, -1.26), Vector3(0.12, 0.08, 0.13), bone.darkened(0.06), 5, 0.1, Vector3.ZERO, 0.02)
+	for z: float in [-0.055, 0.055]:
+		b.blob(Vector3(-0.118, 1.225, -1.26 + z), Vector3(0.03, 0.044, 0.04), Color("#241c2c"), 5, 0.0, 0.0, 0, 0.35)
+		b.blob(Vector3(-0.142, 1.225, -1.26 + z), Vector3(0.012, 0.018, 0.018), Color("#7aff8a"), 0, -1.0, 0.0, 0, 0.3)
+	for k in 3:
+		_kasten(b, Vector3(-0.152, 1.12, -1.3 + k * 0.04), Vector3(0.006, 0.05, 0.006), Color("#4a4450"), 5, 0.0, Vector3.ZERO, 0.0)
+	# Schmiedeeisen: Stäbe mit Lanzenspitzen, dazwischen Ringe
+	for y: float in [0.46, 0.98]:
+		_kasten(b, Vector3(0, y, 0.22), Vector3(0.035, 0.05, 2.58), iron, 0, 0.45, Vector3.ZERO, 0.008)
+	for i in 9:
+		var z := -0.92 + i * 0.29
+		var top := 1.12 + 0.06 * (i % 2)
+		b.rod(Vector3(0, 0.33, z), Vector3(0, top, z), 0.017, 0.017, iron, 0, 0.45, 6)
+		b.lathe_at(Vector3(0, top - 0.02, z), [Vector2(0.018, 0), Vector2(0.034, 0.025), Vector2(0.018, 0.05), Vector2(0.044, 0.09), Vector2(0.0, 0.22)], 6, iron.lightened(0.12), 0, 0.6)
+		if i < 8:
+			_reif(b, Vector3(0, 0.88, z + 0.145), 0.082, 0.012, Vector3.RIGHT, iron.lightened(0.08), 0, 0.5, 10)
+	for i in 10:   # Efeu
+		var at := Vector3(-0.2, 0.36 + 0.16 * absf(sin(i * 1.9)), -1.12 + i * 0.1)
+		_flaeche(b, [at, at + Vector3(-0.03, 0.05, 0.05), at + Vector3(-0.02, 0.12, 0), at + Vector3(-0.03, 0.05, -0.05)], Vector3.LEFT, Color("#4a7a4a").lightened(0.1 * sin(i * 2.0)), 3)
+
+
+func m_barrier_sandstein(b: M) -> void:
+	var sand := Color("#d6b67a")
+	var paint: Array[Color] = [Color("#2f7f96"), Color("#b8482e"), Color("#a87a2a")]
+	var cuts := [[0.0, 0.92, 1.72, 2.6], [0.0, 0.62, 1.42, 2.1, 2.6]]
+	for row in 2:
+		for i in cuts[row].size() - 1:
+			var from: float = cuts[row][i] - 1.3
+			var to: float = cuts[row][i + 1] - 1.3
+			_kasten(b, Vector3(0.014 * sin(i * 3.0 + row * 2.0), 0.21 + row * 0.42, (from + to) / 2.0), Vector3(0.36, 0.41, to - from - 0.012), sand.lightened(0.06 * sin(i * 2.7 + row)), 1, 0.0, Vector3(0, 0.012 * sin(i * 5.0), 0), 0.035)
+	for i in 2:
+		_kasten(b, Vector3(0, 0.885, -0.65 + i * 1.3), Vector3(0.46, 0.1, 1.285), sand.lightened(0.16), 1, 0.05, Vector3.ZERO, 0.025)
+	var x := -0.19
+	# Bemaltes Schriftband: Auge, Anch, Wasser, Sonne, Feder
+	for y: float in [0.45, 0.81]:
+		_kasten(b, Vector3(x - 0.005, y, 0), Vector3(0.012, 0.022, 2.58), paint[0], 5, 0.1, Vector3.ZERO, 0.0)
+	var eye := Vector3(x, 0.64, -1.02)
+	_rohr(b, range(9).map(func(i: int) -> Vector3: return eye + Vector3(0, 0.07 * sin(PI * i / 8.0), -0.15 + 0.3 * i / 8.0)), 0.014, paint[0], 5, 0.1, 5)
+	_rohr(b, range(9).map(func(i: int) -> Vector3: return eye + Vector3(0, -0.045 * sin(PI * i / 8.0), -0.15 + 0.3 * i / 8.0)), 0.014, paint[0], 5, 0.1, 5)
+	b.blob(eye, Vector3(0.02, 0.045, 0.045), Color("#2a2430"), 5, 0.4, 0.0, 0, 0.4)
+	_rohr(b, [eye + Vector3(0, -0.05, 0.02), eye + Vector3(0, -0.1, 0.06), eye + Vector3(0, -0.12, 0.12), eye + Vector3(0, -0.09, 0.14)], 0.012, paint[0], 5, 0.1, 5)
+	var ankh := Vector3(x, 0.6, -0.58)
+	_rohr(b, range(11).map(func(i: int) -> Vector3: return ankh + Vector3(0, 0.03 + 0.055 * (1.0 - cos(TAU * i / 10.0)), 0.05 * sin(TAU * i / 10.0))), 0.016, Color("#e0a83a"), 0, 0.7, 5)
+	_rohr(b, [ankh + Vector3(0, 0.03, 0), ankh + Vector3(0, -0.12, 0)], 0.018, Color("#e0a83a"), 0, 0.7, 5)
+	_rohr(b, [ankh + Vector3(0, 0.02, -0.08), ankh + Vector3(0, 0.02, 0.08)], 0.016, Color("#e0a83a"), 0, 0.7, 5)
+	for k in 3:
+		_rohr(b, range(9).map(func(i: int) -> Vector3: return Vector3(x, 0.56 + k * 0.07 + 0.018 * (1 if i % 2 else -1), -0.32 + i * 0.05)), 0.012, paint[0], 5, 0.1, 4)
+	var sun := Vector3(x, 0.63, 0.42)
+	_scheibe(b, sun + Vector3(-0.012, 0, 0), Vector3.LEFT, 0.08, Color("#e0a83a"), Color("#b8482e"), 0, 0.6, 14)
+	for s: float in [-1.0, 1.0]:
+		for k in 3:
+			_rohr(b, [sun + Vector3(0, 0.05 - k * 0.045, s * 0.09), sun + Vector3(0, 0.075 - k * 0.06, s * (0.27 - k * 0.05))], 0.015, paint[k % 3], 5, 0.1, 5, func(_u: float, v: float) -> float: return 1.0 - 0.6 * v)
+	var bird := Vector3(x, 0.62, 1.0)
+	_rohr(b, [bird + Vector3(0, 0.12, -0.12), bird + Vector3(0, 0.1, -0.04), bird + Vector3(0, 0.02, 0.0), bird + Vector3(0, -0.03, 0.08), bird + Vector3(0, -0.05, 0.18)], 0.034, paint[1], 5, 0.1, 6, func(_u: float, v: float) -> float: return 0.35 + 1.2 * sin(PI * minf(v + 0.08, 1.0)))
+	for z: float in [-0.01, 0.05]:
+		_rohr(b, [bird + Vector3(0, -0.04, z), bird + Vector3(0, -0.13, z)], 0.01, paint[2], 5, 0.1, 4)
+	for i in 5:   # verwehter Sand
+		b.blob(Vector3(-0.2, -0.01, -1.05 + i * 0.52), Vector3(0.17, 0.05 + 0.02 * (i % 2), 0.32), Color("#e6cc94"), 4, 0.0, 0.2, i, 0.5)
+
+
+## Runder Keks mit Blick zur Fahrbahn.
+func _keks(b: M, at: Vector3, r: float, thick: float, c: Color, seed_: int, cream := false) -> void:
+	var before := b.place
+	b.place = before * Transform3D(Basis(Vector3.BACK, PI / 2.0), at)
+	var rim := func(u: float, v: float) -> Color: return c.darkened(0.16 * (1.0 - absf(v * 2.0 - 1.0))).lightened(0.05 * sin(v * 23.0))
+	if cream:
+		for y: float in [-1.0, 1.0]:
+			b.lathe_at(Vector3(0, y * thick * 0.62 - thick * 0.3, 0), [Vector2(0, 0), Vector2(r * 0.95, 0), Vector2(r, thick * 0.14), Vector2(r, thick * 0.46), Vector2(r * 0.95, thick * 0.6), Vector2(r * 0.7, thick * 0.56), Vector2(r * 0.66, thick * 0.62), Vector2(0, thick * 0.6)], 18, c, 5, 0.05)
+		b.lathe_at(Vector3(0, -thick * 0.34, 0), [Vector2(r * 0.9, 0), Vector2(r * 0.96, thick * 0.34), Vector2(r * 0.9, thick * 0.68)], 22, Color("#fbf3e4"), 5, 0.1)
+		for i in 12:   # geprägter Rand
+			var a := TAU * i / 12.0
+			b.blob(Vector3(cos(a) * r * 0.84, thick * 0.92, sin(a) * r * 0.84), Vector3(0.028, 0.014, 0.028), c.lightened(0.12), 5, 0.05, 0.0, 0, 0.25)
+	else:
+		b.grid(9, 22, func(u: float, v: float) -> Vector3:
+			var a := TAU * u
+			var wide := sin(PI * v)
+			var out := r * pow(maxf(wide, 0.0), 0.35) * (1.0 + 0.03 * sin(a * 3.0 + seed_) + 0.018 * sin(a * 7.0 + seed_ * 2.0))
+			return Vector3(cos(a) * out, -cos(PI * v) * thick * (0.62 + 0.38 * wide) + 0.02 * wide * sin(a * 5.0 + v * 20.0 + seed_), sin(a) * out), c, 4, 0.0, rim)
+		for i in 9:   # Schokostücke
+			var a := i * 2.4 + seed_
+			var d := r * (0.18 + 0.62 * sqrt((i + 0.5) / 9.0))
+			_kasten(b, Vector3(cos(a) * d, thick * 0.93, sin(a) * d), Vector3(0.075, 0.05, 0.065), Color("#4a2a1c"), 5, 0.4, Vector3(0.4 * sin(i * 3.0), i * 1.3, 0.3 * cos(i * 2.0)), 0.014)
+	b.place = before
+
+
+func m_barrier_keks(b: M) -> void:
+	_keks(b, Vector3(0, 0.43, -0.87), 0.44, 0.1, Color("#d9a05a"), 1)
+	_keks(b, Vector3(0, 0.43, 0.87), 0.43, 0.12, Color("#4a3230"), 4, true)
+	# Brownie mit Zuckerguss, Nasen und Streuseln
+	_kasten(b, Vector3(0, 0.38, 0), Vector3(0.24, 0.78, 0.84), Color("#5c3826"), 4, 0.05, Vector3.ZERO, 0.05)
+	_kasten(b, Vector3(0, 0.8, 0), Vector3(0.29, 0.1, 0.89), Color("#ffa9cf"), 5, 0.5, Vector3.ZERO, 0.045)
+	for i in 6:
+		var long := 0.1 + 0.13 * absf(sin(i * 2.3 + 1.0))
+		b.blob(Vector3(-0.125, 0.78 - long * 0.5, -0.36 + i * 0.144), Vector3(0.035, long * 0.75, 0.06), Color("#ffa9cf"), 5, 0.5, 0.0, 0, 0.35)
+	for i in 14:
+		var tone: Color = [Color("#6ad0f0"), Color("#ffe45a"), Color("#ff5a7a"), Color("#8ae08a")][i % 4]
+		var at := Vector3(0.1 * sin(i * 2.7), 0.855, -0.38 + i * 0.058)
+		var way := Vector3(sin(i * 1.7), 0, cos(i * 1.7)) * 0.03
+		_rohr(b, [at - way, at + way], 0.013, tone, 0, 0.5, 4)
+	for i in 6:   # Walnüsse
+		b.blob(Vector3(-0.125, 0.15 + 0.2 * (i % 2) + 0.06 * sin(i * 2.0), -0.32 + i * 0.13), Vector3(0.02, 0.04, 0.05), Color("#d8a868"), 4, 0.0, 0.25, i, 0.4)
+	for i in 6:   # Krümel
+		b.blob(Vector3(-0.22 + 0.05 * sin(i * 3.0), 0.02, -1.1 + i * 0.44), Vector3.ONE * (0.03 + 0.015 * (i % 3)), Color("#c98f4c"), 4, 0.0, 0.3, i, 0.3)
+
+
+## Knochen mit zwei Gelenkköpfen an jedem Ende.
+func _knochen(b: M, from: Vector3, to: Vector3, r: float, c: Color, side: Vector3) -> void:
+	_rohr(b, range(9).map(func(i: int) -> Vector3: return from.lerp(to, i / 8.0) + side.cross((to - from).normalized()) * r * 0.5 * sin(PI * i / 8.0)), r, c, 5, 0.15, 10, func(u: float, v: float) -> float: return 0.78 + 1.1 * pow(absf(v * 2.0 - 1.0), 5.0) + 0.05 * sin(u * 19.0), func(u: float, v: float) -> Color: return c.darkened(0.2 * pow(absf(v * 2.0 - 1.0), 4.0) + 0.05 * absf(sin(u * 14.0))))
+	for at: Vector3 in [from, to]:
+		var out := (at - (from + to) * 0.5).normalized()
+		for s: float in [-1.0, 1.0]:
+			b.blob(at + side * s * r * 0.95 + out * r * 0.35, Vector3.ONE * r * 1.35, c.lightened(0.05), 5, 0.15, 0.08, int(s) + 3, 0.45)
+
+
+func m_barrier_knochen(b: M) -> void:
+	var bone := Color("#e2d6b8")
+	for i in 2:
+		var z := -0.72 + i * 1.44
+		_rohr(b, [Vector3(0.05, -0.05, z), Vector3(0.03, 0.4, z + 0.02), Vector3(0.05, 0.85, z), Vector3(0.0, 1.12, z - 0.03)], 0.095, bone.darkened(0.2), 5, 0.1, 9, func(_u: float, v: float) -> float: return 1.1 - 0.95 * v * v)
+		for k in 2:
+			_wickel(b, Vector3(0.02, 0.71 + k * 0.06, z), 0.115, 0.026, Vector3(0.4 * k - 0.2, 1, 0.3).normalized(), Color("#9a7848"))
+		b.blob(Vector3(0.05, -0.02, z), Vector3(0.22, 0.1, 0.24), Color("#8a7258"), 1, 0.0, 0.35, i, 0.5)
+	_knochen(b, Vector3(-0.1, 0.74, -1.27), Vector3(-0.1, 0.74, 1.27), 0.085, bone, Vector3.UP)
+	_knochen(b, Vector3(-0.06, 0.36, -1.24), Vector3(-0.08, 0.44, 1.24), 0.055, bone.darkened(0.06), Vector3.UP)
+	# Schädel eines kleinen Dreihorns
+	var h := Vector3(-0.2, 0.42, 0)
+	b.blob(h + Vector3(0.1, 0.06, 0), Vector3(0.05, 0.27, 0.3), bone.darkened(0.12), 5, 0.1, 0.06, 5, 0.6)
+	for k in 7:
+		var a := PI * k / 6.0
+		b.spike(h + Vector3(0.1, 0.06 + sin(a) * 0.24, cos(a) * 0.27), h + Vector3(0.09, 0.06 + sin(a) * 0.36, cos(a) * 0.4), 0.045, bone.lightened(0.05), 5, 0.1, 6)
+	b.blob(h, Vector3(0.16, 0.15, 0.15), bone, 5, 0.15, 0.05, 6, 0.6)
+	b.blob(h + Vector3(-0.13, -0.09, 0), Vector3(0.12, 0.085, 0.09), bone.lightened(0.04), 5, 0.15, 0.05, 7, 0.5)
+	b.spike(h + Vector3(-0.2, -0.08, 0), h + Vector3(-0.27, -0.17, 0), 0.05, bone.darkened(0.3), 5, 0.3, 7)
+	b.spike(h + Vector3(-0.15, -0.02, 0), h + Vector3(-0.22, 0.13, 0), 0.032, bone.lightened(0.1), 5, 0.3, 8)
+	for s: float in [-1.0, 1.0]:
+		_rohr(b, [h + Vector3(-0.07, 0.11, s * 0.08), h + Vector3(-0.15, 0.22, s * 0.11), h + Vector3(-0.27, 0.28, s * 0.13)], 0.036, bone.lightened(0.1), 5, 0.3, 8, func(_u: float, v: float) -> float: return 1.0 - 0.93 * v)
+		b.blob(h + Vector3(-0.105, 0.015, s * 0.115), Vector3(0.038, 0.042, 0.026), Color("#2c2320"), 5, 0.0, 0.0, 0, 0.45)
+		b.blob(h + Vector3(-0.225, -0.05, s * 0.04), Vector3(0.018, 0.018, 0.012), Color("#2c2320"), 5, 0.0, 0.0, 0, 0.3)
+
+
+func m_barrier_candy(b: M) -> void:
+	var red := Color("#e8304a")
+	var white := Color("#fff6f0")
+	# Zuckerstange: Streifen folgen der Drehung
+	for k in 8:
+		var c := red if k % 2 == 0 else white
+		b.grid(26, 2, func(u: float, v: float) -> Vector3:
+			var a := TAU * ((k + u) / 8.0 + v * 2.0)
+			return Vector3(-0.02 + sin(a) * 0.135, 0.74 + cos(a) * 0.135, lerpf(-1.31, 1.31, v)), c, 0, 0.75)
+	# Zwei Geleebonbons mit Zuckerkörnern tragen sie
+	for i in 2:
+		var z := -0.65 + i * 1.3
+		var tone: Color = [Color("#4ab8f0"), Color("#ffc83a")][i]
+		b.lathe_at(Vector3(0, 0, z), [Vector2(0.3, 0), Vector2(0.325, 0.05), Vector2(0.31, 0.2), Vector2(0.26, 0.42), Vector2(0.18, 0.57), Vector2(0.09, 0.625), Vector2(0, 0.635)], 20, tone, 0, 0.35)
+		for k in 34:
+			var a := k * 2.39996
+			var y := 0.04 + 0.5 * (k + 0.5) / 34.0
+			var wide := lerpf(0.325, 0.2, pow(y / 0.55, 1.8))
+			var at := Vector3(cos(a) * wide, y, z + sin(a) * wide)
+			b.spike(at, at + Vector3(cos(a), 0.3, sin(a)) * 0.022, 0.016, tone.lightened(0.65), 0, 0.6, 3)
+	# Lolli mit Wirbel
+	b.rod(Vector3(0.02, 0, 0), Vector3(-0.04, 0.36, 0), 0.02, 0.02, white, 5, 0.3, 7)
+	b.lathe_at(Vector3(0, 0, 0), [Vector2(0.1, -0.02), Vector2(0.05, 0.05), Vector2(0, 0.06)], 9, Color("#ffd0e4"), 5, 0.3)
+	b.blob(Vector3(-0.05, 0.44, 0), Vector3(0.05, 0.19, 0.19), white, 0, 0.8, 0.0, 0, 0.9)
+	for arm in 3:
+		_rohr(b, range(11).map(func(i: int) -> Vector3:
+			var a := TAU * (arm / 3.0 + i / 13.0)
+			var d := 0.018 * i
+			return Vector3(-0.05 - 0.05 * sqrt(maxf(0.0, 1.0 - d * d / 0.0361)), 0.44 + sin(a) * d, cos(a) * d)), 0.02, [red, Color("#ff8ac8"), Color("#8a5af0")][arm], 0, 0.8, 5)
+	# Eingewickelte Bonbons
+	for i in 2:
+		var at := Vector3(-0.2, 0.09, -1.15 + i * 2.3)
+		var tone: Color = [Color("#7ae08a"), Color("#c08aff")][i]
+		b.blob(at, Vector3(0.09, 0.09, 0.11), tone, 0, 0.7, 0.0, 0, 0.7)
+		_reif(b, at, 0.092, 0.012, Vector3.BACK, white, 0, 0.6, 10)
+		for s: float in [-1.0, 1.0]:
+			b.spike(at + Vector3(0, 0, s * 0.19), at + Vector3(0, 0, s * 0.08), 0.075, tone.lightened(0.25), 0, 0.7, 8)
+
+
+func m_barrier_bambus(b: M) -> void:
+	var cane := Color("#a3b14e")
+	var old := Color("#c2b068")
+	var stick := func(from: Vector3, to: Vector3, r: float, c: Color, nodes: int, seed_: int) -> void:
+		var rows := nodes * 4
+		_rohr(b, range(rows + 1).map(func(i: int) -> Vector3: return from.lerp(to, i / float(rows))), r, c, 0, 0.4, 7, func(_u: float, v: float) -> float: return [1.16, 0.97, 0.95, 0.97][roundi(v * rows + seed_ % 3) % 4], func(u: float, v: float) -> Color:
+			return c.darkened(0.3) if roundi(v * rows + seed_ % 3) % 4 == 0 else c.lightened(0.08 * sin(u * 12.0 + seed_)).lerp(Color("#7f9a3c"), 0.35 * absf(sin(v * 5.0 + seed_))))
+		for at: Vector3 in [from, to]:
+			var out := (at - (from + to) * 0.5).normalized()
+			_scheibe(b, at + out * 0.002, out, r * 0.93, c.lightened(0.35), Color("#4c4a24"), 2, 0.0, 7)
+	for i in 3:
+		var z := -1.0 + i
+		stick.call(Vector3(0.05, -0.05, z), Vector3(0.05, 1.08 + 0.05 * (i % 2), z), 0.07, cane.darkened(0.06 * i), 4, i)
+		for y: float in [0.3, 0.6, 0.9]:
+			_wickel(b, Vector3(0.0, y, z), 0.108, 0.02, Vector3(0.0, 1.0, 0.9 if i % 2 == 0 else -0.9).normalized(), Color("#8a6a3e"))
+	for i in 3:
+		var y: float = [0.3, 0.6, 0.9][i]
+		stick.call(Vector3(-0.06, y + 0.015 * sin(i * 2.0), -1.52), Vector3(-0.06, y - 0.015 * sin(i * 2.0), 1.52), 0.052, old if i == 1 else cane.lightened(0.08), 7, i + 4)
+	for i in 3:   # junge Triebe mit Blättern
+		var z := -0.55 + i * 0.62
+		var foot := Vector3(0.12, 0, z)
+		var top := foot + Vector3(0.04, 1.0 + 0.3 * (i % 2), 0.05)
+		b.move(4, foot, 1.2, 0.05, i * 1.3)
+		b.rod(foot, top, 0.022, 0.012, Color("#7fa03c"), 0, 0.3, 6)
+		for k in 7:
+			var at := foot.lerp(top, 0.4 + 0.1 * k)
+			var a := k * 2.4 + i
+			var out := Vector3(cos(a), -0.25, sin(a))
+			var wide := out.cross(Vector3.UP).normalized() * 0.055
+			var n := wide.cross(out).normalized()
+			for up: float in [1.0, -1.0]:
+				_flaeche(b, [at, at + out * 0.1 + wide, at + out * 0.4, at + out * 0.1 - wide], n * up, Color("#7db544").lightened(0.12 * sin(k * 2.0)), 3)
+		b.move(0)
+
+
+func m_barrier_snow(b: M) -> void:
+	var snow := Color("#f3f8fd")
+	# Schneewall mit gefrästen Kanten
+	b.grid(26, 12, func(u: float, v: float) -> Vector3:
+		var a := PI * u
+		var z := lerpf(-1.21, 1.21, v)
+		var high := 0.42 + 0.05 * sin(v * TAU) + 0.035 * sin(v * TAU * 3.0 + 1.0)
+		var wide := 0.42 + 0.035 * sin(v * TAU * 2.0)
+		var lump := 1.0 + 0.07 * sin(a * 5.0 + v * TAU * 4.0) * sin(a)
+		return Vector3(-cos(a) * wide * lump, -0.04 + pow(sin(a), 0.75) * high * lump, z), snow, 5, 0.1, func(u: float, _v: float) -> Color: return snow.lerp(Color("#bcd4ec"), 0.55 * pow(absf(u * 2.0 - 1.0), 2.0)))
+	for i in 9:   # Brocken vom Räumfahrzeug
+		var z := -1.08 + i * 0.27
+		b.blob(Vector3(-0.3 + 0.07 * sin(i * 2.7), 0.08 + 0.07 * (i % 2), z), Vector3(0.12, 0.09, 0.12) * (0.8 + 0.4 * absf(sin(i * 1.9))), snow.darkened(0.03 * (i % 3)), 5, 0.1, 0.3, i, 0.35)
+	# Fangzaun: Stangen in Rot und Weiß, dazwischen ein Netz
+	var red := Color("#e23a40")
+	for i in 2:
+		var z := -0.6 + i * 1.2
+		for k in 6:
+			var y := 0.3 + k * 0.17
+			_rohr(b, [Vector3(0.04, y, z), Vector3(0.04, y + 0.17, z)], 0.033, red if k % 2 == 0 else snow, 0, 0.45, 8)
+		b.blob(Vector3(0.04, 1.33, z), Vector3.ONE * 0.05, Color("#ffd24a"), 0, 0.5, 0.0, 0, 0.45)
+		b.blob(Vector3(0.04, 1.37, z), Vector3(0.05, 0.022, 0.05), snow, 5, 0.0, 0.0, 0, 0.4)
+	var net := Color("#ff7a2a")
+	for y: float in [0.62, 1.2]:
+		_rohr(b, [Vector3(0.04, y, -1.2), Vector3(0.04, y, -0.6), Vector3(0.04, y - 0.025, 0), Vector3(0.04, y, 0.6), Vector3(0.04, y, 1.2)], 0.013, red, 13, 0.0, 5)
+	for i in 16:
+		for s: float in [-1.0, 1.0]:
+			var z := -1.05 + i * 0.15
+			if z + s * 0.29 < -1.21 or z + s * 0.29 > 1.36 or (s > 0.0 and z > 1.0):
+				continue
+			_rohr(b, [Vector3(0.04, 0.62, z), Vector3(0.04, 1.2, clampf(z + s * 0.3, -1.2, 1.2))], 0.009, net, 13, 0.0, 3)
+
+
+func m_barrier_krallen(b: M) -> void:
+	_brocken(b, 5, 2.6, Color("#4c4354"), 1, 0.05, 0.27, 3)
+	_brocken(b, 4, 2.2, Color("#5e4f5c"), 1, 0.05, 0.17, 8)
+	for i in 6:
+		var z := -1.08 + i * 0.432
+		var tall := 0.72 + 0.4 * absf(sin(i * 2.1 + 0.7))
+		var lean := 0.12 * sin(i * 1.7)
+		var foot := Vector3(0.12, 0.08, z)
+		var way := range(10).map(func(k: int) -> Vector3:
+			var t := k / 9.0
+			return foot + Vector3(0.16 * sin(t * 2.2) - 0.42 * t * t, tall * t, lean * t))
+		_rohr(b, way, 0.125, Color.WHITE, 5, 0.45, 9, func(u: float, v: float) -> float: return (1.0 - 0.97 * pow(v, 1.4)) * (1.0 + 0.06 * sin(v * 60.0) * (1.0 - v)) * (1.12 if absf(u - 0.5) < 0.07 else 1.0), func(_u: float, v: float) -> Color:
+			return Color("#3a2c30").lerp(Color("#e8d8b4"), smoothstep(0.05, 0.75, v)))
+		if i % 2 == 0:
+			_reif(b, foot + Vector3(0.06, tall * 0.24, lean * 0.24), 0.125, 0.024, Vector3(-0.3, 1, 0).normalized(), Color("#d8a03a"), 0, 0.8, 12)
+	for i in 5:   # Schuppen und Glut
+		b.blob(Vector3(-0.25, 0.04, -1.0 + i * 0.5), Vector3(0.05, 0.03, 0.09), Color("#ff7a2a") if i % 2 else Color("#8c2f34"), 0, -1.0 if i % 2 else 0.6, 0.2, i, 0.4)
+
+
+func m_barrier_pilz(b: M) -> void:
+	var caps: Array[Color] = [Color("#e23c4a"), Color("#f59a34"), Color("#8a4ae0"), Color("#3a86ea")]
+	var pale := Color("#f2e8d8")
+	for i in 4:
+		var z := -0.96 + i * 0.64
+		var tall: float = [0.5, 0.66, 0.56, 0.62][i]
+		var wide: float = [0.34, 0.37, 0.33, 0.35][i]
+		var at := Vector3(0.05 * sin(i * 2.6), 0, z)
+		b.lathe_at(at, [Vector2(0.17, -0.03), Vector2(0.175, 0.06), Vector2(0.13, 0.16), Vector2(0.11, tall * 0.6), Vector2(0.12, tall)], 10, pale, 5, 0.05)
+		b.lathe_at(at + Vector3.UP * tall * 0.62, [Vector2(0.1, -0.02), Vector2(0.17, -0.05), Vector2(0.18, -0.035), Vector2(0.1, 0.05)], 12, pale.lightened(0.2), 5, 0.05)
+		# Hut, darunter Lamellen
+		b.lathe_at(at + Vector3.UP * tall, [Vector2(wide * 0.86, 0.0), Vector2(wide, 0.015), Vector2(wide * 1.02, 0.05), Vector2(wide * 0.93, 0.14), Vector2(wide * 0.7, 0.235), Vector2(wide * 0.36, 0.295), Vector2(0, 0.31)], 18, caps[i], 0, 0.55)
+		for k in 14:
+			var a := TAU * k / 14.0
+			var d := Vector3(cos(a), 0, sin(a))
+			var e := Vector3(cos(a + 0.224), 0, sin(a + 0.224))
+			var g := Vector3(cos(a + 0.449), 0, sin(a + 0.449))
+			var low := at + Vector3.UP * (tall - 0.02)
+			_flaeche(b, [low + d * 0.1, low + d * wide * 0.87 + Vector3.UP * 0.02, low + e * wide * 0.87 + Vector3.UP * 0.045, low + e * 0.1 + Vector3.UP * 0.03], Vector3.DOWN + e * 0.2, pale.darkened(0.12), 5)
+			_flaeche(b, [low + e * 0.1 + Vector3.UP * 0.03, low + e * wide * 0.87 + Vector3.UP * 0.045, low + g * wide * 0.87 + Vector3.UP * 0.02, low + g * 0.1], Vector3.DOWN - e * 0.2, pale.darkened(0.25), 5)
+		for k in 7:   # Tupfen
+			var a := k * 2.4 + i
+			var t := 0.2 + 0.72 * (k / 7.0)
+			var dot := at + Vector3(cos(a) * wide * t, tall + 0.31 * sqrt(1.0 - t * t * 0.88), sin(a) * wide * t)
+			b.blob(dot, Vector3(0.045, 0.02, 0.045) * (1.25 - 0.3 * (k % 3)), Color("#fff8ec"), 5, 0.1, 0.0, 0, 0.25)
+	for i in 5:   # kleine Leuchtpilze und Gras
+		var at := Vector3(-0.2 + 0.05 * sin(i * 3.0), 0, -1.15 + i * 0.56)
+		b.rod(at, at + Vector3(0, 0.12, 0), 0.02, 0.016, pale, 5, 0.1, 6)
+		b.blob(at + Vector3(0, 0.13, 0), Vector3(0.06, 0.04, 0.06), Color("#8affd8"), 0, -1.0, 0.0, 0, 0.3)
+	for i in 14:
+		var at := Vector3(-0.12 + 0.14 * sin(i * 2.4), 0, -1.22 + i * 0.185)
+		b.spike(at, at + Vector3(0.03 * sin(i * 5.0), 0.17 + 0.05 * (i % 3), 0.05 * cos(i * 3.0)), 0.016, Color("#5f9a3e").lightened(0.1 * (i % 2)), 3, 0.0, 3)
