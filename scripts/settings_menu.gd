@@ -316,10 +316,14 @@ func _build_tracks() -> void:
 	kit.header("Pokal wählen" if cup else "Strecke wählen", "", UiKit.RED)
 	var wide := (SIZE.x - PAD * 2 - 10 * 12.0) / 11.0
 	for i in TrackList.CUPS.size():
-		_tile(Rect2(PAD + i * (wide + 12), 178, wide, 128), "pokal_%d" % i, "", TrackList.CUPS[i].name, _pick_cup.bind(i), UiKit.cup_color(i), i == _shown_cup)
+		var tile := _tile(Rect2(PAD + i * (wide + 12), 178, wide, 128), "pokal_%d" % i, "", TrackList.CUPS[i].name, _pick_cup.bind(i), UiKit.cup_color(i), i == _shown_cup)
+		var medal: int = Race.Records.medal(i)
+		if cup and medal > 0:
+			kit.badge(Vector2(wide - 20, 22), 21, str(medal), _medal_colors(medal), tile)
 	_first = _shown_cup
 	var info: Dictionary = TrackList.CUPS[_shown_cup]
-	kit.label(Rect2(PAD, 320, 700, 66), info.name, 52, UiKit.YELLOW, HORIZONTAL_ALIGNMENT_LEFT, null, true, 12)
+	var won: int = Race.Records.medal(_shown_cup) if cup else 0
+	kit.label(Rect2(PAD, 320, 700, 66), info.name if won == 0 else "%s  ·  %s" % [info.name, ["Gold", "Silber", "Bronze"][won - 1]], 52, UiKit.YELLOW, HORIZONTAL_ALIGNMENT_LEFT, null, true, 12)
 	kit.label(Rect2(780, 326, SIZE.x - 780 - PAD, 58), info.info, 36, Color.WHITE, HORIZONTAL_ALIGNMENT_RIGHT, null, false, 8)
 	var random := TrackList.is_random_cup(_shown_cup)
 	var size := Vector2((SIZE.x - PAD * 2 - 3 * 24.0) / 4.0, 392)
@@ -668,8 +672,10 @@ func _build_results() -> void:
 	if cup:
 		title = "Pokal-Endstand" if last else "Zwischenstand"
 		sub = "%s  ·  Rennen %d von %d" % [sub, Net.cup_index + 1, Net.cup_tracks.size()]
-	if last and not race.teams and not ids.is_empty() and ids[0] == race.kart.id:
-		title = "Du gewinnst den Pokal!"
+	if last and not race.teams:
+		Race.Records.add_medal(Net.cup_started, ids.find(race.kart.id) + 1)
+		if ids.find(race.kart.id) in [0, 1, 2]:
+			title = ["Du gewinnst den Pokal!", "Silber im Pokal!", "Bronze im Pokal!"][ids.find(race.kart.id)]
 	kit.header(title, "", UiKit.RED)
 	if not race.lap_times.is_empty():
 		var best := race.lap_times.min() as float
@@ -698,7 +704,7 @@ func _build_results() -> void:
 			kit.slide(row, Vector2(-1000, 0), (ids.size() - i) * 0.09 - i * 0.035)
 		var medal := UiKit.SLATE
 		if i < 3:
-			medal = [[Color("ffe06a"), Color("e8eef8"), Color("f0b07a")][i], [Color("e89a10"), Color("94a2bc"), Color("a85a2a")][i]]
+			medal = _medal_colors(i + 1)
 		kit.badge(Vector2(high * 0.62, high / 2.0), high * 0.4, str(i + 1), medal, row)
 		var character := _character(ids[i])
 		if racer:
@@ -740,6 +746,10 @@ func _build_results() -> void:
 	else:
 		_button(next, "Neuer Pokal" if cup else "Nochmal fahren", Net.start_race, UiKit.GREEN, 56)
 	_first = entries.size() - 1
+
+
+func _medal_colors(place: int) -> Array[Color]:
+	return [[Color("ffe06a"), Color("e8eef8"), Color("f0b07a")][place - 1], [Color("e89a10"), Color("94a2bc"), Color("a85a2a")][place - 1]]
 
 
 ## Punkte beider Teams über dem Treppchen.

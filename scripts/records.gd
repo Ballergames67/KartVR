@@ -31,3 +31,16 @@ static func add(track: String, kind: String, seconds: float) -> bool:
 static func text(seconds: float) -> String:
 	var cents := roundi(seconds * 100.0)
 	return "%d:%02d.%02d" % [cents / 6000, cents / 100 % 60, cents % 100]
+
+
+## Bester Platz in einem Pokal, 0 = noch nie unter den ersten drei.
+static func medal(cup: int) -> int:
+	return int(_open().get_value("pokale", str(cup), 0))
+
+
+static func add_medal(cup: int, place: int) -> void:
+	var before := medal(cup)
+	if place < 1 or place > 3 or (before > 0 and before <= place):
+		return
+	_open().set_value("pokale", str(cup), place)
+	_open().save(PATH)

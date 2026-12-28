@@ -270,7 +270,7 @@ func _hello(version: int, body := 0, character := 0) -> void:
 ## Alles, was für ein Rennen auf jedem Gerät gleich sein muss.
 func _config() -> Dictionary:
 	return {players = players, choice = choice, bots = bots, level = level, laps = laps, teams = teams, team_size = team_size,
-		cup = cup, cup_tracks = cup_tracks, cup_index = cup_index, scores = scores, team_of = team_of, vehicles = vehicles, bodies = bodies, characters = characters}
+		cup = cup, cup_tracks = cup_tracks, cup_index = cup_index, cup_started = cup_started, scores = scores, team_of = team_of, vehicles = vehicles, bodies = bodies, characters = characters}
 
 
 func _apply(config: Dictionary) -> void:
@@ -286,6 +286,7 @@ func _apply(config: Dictionary) -> void:
 	cup = clampi(config.cup, -1, TrackList.CUPS.size() - 1)
 	cup_tracks.assign(config.cup_tracks)
 	cup_index = config.cup_index
+	cup_started = clampi(config.get("cup_started", cup), -1, TrackList.CUPS.size() - 1)
 	scores.assign(config.scores)
 	team_of.assign(config.team_of)
 	vehicles.assign(config.vehicles)

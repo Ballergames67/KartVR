@@ -623,6 +623,10 @@ func apply_finish(id: int, place: int) -> void:
 		say("ZIEL!\nPlatz %d von %d" % [place, racers.size()], 9999.0)
 		Music.hurry(false)
 		Sounds.play(self, "finish")
+		var show: Node3D = preload("res://scripts/fireworks.gd").new()
+		show.race = self
+		show.shots = 11 if place <= 3 else 4
+		add_child(show)
 
 
 func on_boost_pad(racer: Racer) -> bool:
