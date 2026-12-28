@@ -1,11 +1,11 @@
 extends "res://tools/wesen_zaeune.gd"
-## Fünf Pfosten am Startbogen, vor dem man beim Countdown steht. Aufruf mit
-##   nur=post_eis,post_kristall,post_ski,post_laterne_eis,post_neon   (sonst baut es auch die Banden)
+## Neun Pfosten am Startbogen, vor dem man beim Countdown steht. Aufruf mit
+##   nur=post_eis,post_kristall,post_ski,post_laterne_eis,post_neon,post_saturn,post_galaxie,post_pharao,post_basalt   (sonst baut es auch die Banden)
 ## Boden bei y = 0.4, die Fahrbahn liegt je nach Seite links oder rechts.
 
 
 func _init() -> void:
-	fern = {post_eis = 420, post_kristall = 520, post_ski = 600, post_laterne_eis = 700, post_neon = 800}
+	fern = {post_eis = 420, post_kristall = 520, post_ski = 600, post_laterne_eis = 700, post_neon = 800, post_saturn = 800, post_galaxie = 700, post_pharao = 700, post_basalt = 600}
 
 
 ## Großer Kristall: sechs Flächen mit gebrochenen Kanten, die Spitze in zwei Stufen, Risse im Inneren.
@@ -245,3 +245,209 @@ func m_post_neon(b: M) -> void:
 		var a := PI * i / 4.0
 		b.ring(Vector3(0, 9.2, 0), 0.66, 0.028, Vector3(cos(a), 0, sin(a)), steel, 0, 0.7, 24)
 	b.ring(Vector3(0, 9.2, 0), 0.67, 0.035, Vector3.UP, pink, 0, -1.0, 24)
+
+
+## Schwebender Fels als Sockel, unten spitz, mit Kristallen und leuchtenden Adern.
+func _himmelsfels(b: M, c: Color, tones: Array, seed_: int) -> void:
+	b.blob(Vector3(0, 0.1, 0), Vector3(1.35, 0.55, 1.35), c, 1, 0.1, 0.3, seed_, 1.0)
+	b.blob(Vector3(0.05, -0.35, 0), Vector3(1.0, 0.6, 0.95), c.darkened(0.15), 1, 0.1, 0.35, seed_ + 1, 0.8)
+	for i in 14:
+		var a := i * 2.4 + seed_
+		var d := 0.75 + 0.35 * sin(i * 3.1)
+		var foot := Vector3(cos(a) * d, 0.35, sin(a) * d)
+		_kristall(b, foot, foot + Vector3(cos(a) * 0.25, 0.4 + 0.35 * absf(sin(i * 1.7)), sin(a) * 0.25), 0.1, tones[i % tones.size()], -1.0 if i % 3 else 0.8, i + seed_)
+
+
+func m_post_saturn(b: M) -> void:
+	var gold := Color("#e8b84a")
+	var violet := Color("#7a5cc8")
+	_himmelsfels(b, Color("#6b54ac"), [Color("#ffd27a"), Color("#e0a8ff"), Color("#8ae6ff")], 3)
+	# Gewundene Säule aus drei Strängen mit goldenen Schellen
+	for k in 3:
+		_rohr(b, range(25).map(func(i: int) -> Vector3:
+			var a := TAU * (k / 3.0 + i / 16.0)
+			var wide := 0.3 + 0.25 * pow(absf(i / 12.0 - 1.0), 3.0)
+			return Vector3(cos(a) * wide, 0.3 + i * 0.245, sin(a) * wide)), 0.24, violet.lightened(0.1 * k), 0, 0.65, 10)
+	_rohr(b, [Vector3(0, 0.4, 0), Vector3(0, 6.2, 0)], 0.13, Color("#ffe08a"), 0, -1.0, 8)
+	for i in 4:
+		var y := 1.2 + i * 1.3
+		b.lathe_at(Vector3(0, y, 0), [Vector2(0.58, 0), Vector2(0.7, 0.05), Vector2(0.7, 0.15), Vector2(0.58, 0.2)], 20, gold, 0, 0.85)
+		for k in 6:
+			var a := TAU * k / 6.0 + i * 0.5
+			b.blob(Vector3(cos(a) * 0.7, y + 0.1, sin(a) * 0.7), Vector3.ONE * 0.06, [Color("#ff8ad6"), Color("#8ae6ff")][k % 2], 0, -1.0, 0.0, 0, 0.3)
+	b.lathe_at(Vector3(0, 6.05, 0), [Vector2(0.3, 0), Vector2(0.75, 0.14), Vector2(0.95, 0.3), Vector2(0.9, 0.4), Vector2(0.7, 0.36), Vector2(0, 0.34)], 24, gold, 0, 0.85)
+	# Planet mit Wolkenbändern, darum dreht der Ring mit Eisbrocken
+	var hub := Vector3(0, 7.7, 0)
+	var bands: Array[Color] = [Color("#f6dcae"), Color("#e6ab6a"), Color("#fbeacb"), Color("#d98f58"), Color("#f2cc92"), Color("#c97c52"), Color("#f8e2ba")]
+	b.move(2, hub, 0.25)
+	b.grid(28, 32, func(u: float, v: float) -> Vector3:
+		var a := TAU * u
+		return hub + Vector3(cos(a) * sin(PI * v), -cos(PI * v), sin(a) * sin(PI * v)) * 1.32, Color.WHITE, 5, 0.35, func(u: float, v: float) -> Color:
+			var y := v * 11.0 + 0.35 * sin(u * TAU * 3.0 + v * 17.0) + 0.15 * sin(u * TAU * 7.0)
+			var c := bands[posmod(floori(y), 7)].lerp(bands[posmod(floori(y) + 1, 7)], smoothstep(0.55, 1.0, y - floorf(y)))
+			var spot := Vector2((u - 0.3) * 9.0, (v - 0.62) * 13.0).length()
+			return c.lerp(Color("#b8553a"), 1.0 - smoothstep(0.5, 1.0, spot)))
+	b.move(0)
+	var tilt := Basis.from_euler(Vector3(0.32, 0, 0.2))
+	for ring_: Array in [[1.62, 1.92, Color("#e8cfa0")], [1.98, 2.18, Color("#b99bd8")], [2.23, 2.33, Color("#f6e8c8")]]:
+		for up: float in [1.0, -1.0]:
+			b.inside = up < 0.0
+			b.grid(1, 48, func(u: float, v: float) -> Vector3:
+				var a := TAU * u
+				return hub + tilt * Vector3(cos(a), 0.012 * up, sin(a)) * lerpf(ring_[1], ring_[0], v), ring_[2], 0, 0.6)
+		b.inside = false
+	b.move(2, hub, 0.5)
+	for i in 16:
+		var a := TAU * i / 16.0
+		b.blob(hub + tilt * Vector3(cos(a), 0.0, sin(a)) * (2.0 + 0.2 * sin(i * 2.7)), Vector3.ONE * (0.05 + 0.03 * (i % 3)), Color("#f4f0ff"), 15, 0.6, 0.3, i, 0.3)
+	b.move(0)
+
+
+func m_post_galaxie(b: M) -> void:
+	var night := Color("#3d3598")
+	var silver := Color("#c9cdf0")
+	var tones: Array[Color] = [Color("#5ae8ff"), Color("#ff7ae8"), Color("#ffe45a")]
+	_himmelsfels(b, Color("#4a3f9e"), tones, 5)
+	b.lathe_at(Vector3(0, 0.35, 0), [Vector2(0.95, 0), Vector2(0.9, 0.2), Vector2(0.6, 0.45), Vector2(0.46, 1.0), Vector2(0.4, 3.0), Vector2(0.4, 4.6), Vector2(0.5, 5.7), Vector2(0.85, 6.2), Vector2(1.05, 6.35), Vector2(1.0, 6.48), Vector2(0.0, 6.42)], 24, night, 0, 0.7)
+	for y: float in [0.62, 2.2, 4.4, 6.72]:
+		b.ring(Vector3(0, y, 0), 0.86 if y < 1.0 else (1.05 if y > 6.0 else 0.43), 0.045, Vector3.UP, silver, 0, 0.85, 24)
+	for i in 3:   # Sternenbänder winden sich um die Säule
+		_rohr(b, range(33).map(func(k: int) -> Vector3:
+			var t := k / 32.0
+			var a := TAU * (i / 3.0 + t * 1.6)
+			var wide := 0.66 + 0.14 * sin(t * PI)
+			return Vector3(cos(a) * wide, 0.9 + t * 5.6, sin(a) * wide)), 0.065, tones[i], 0, -1.0, 6, func(_u: float, v: float) -> float: return 0.25 + sin(PI * v))
+	for i in 26:   # eingelassene Sterne
+		var a := i * 2.4
+		var y := 1.6 + 4.2 * i / 26.0
+		b.blob(Vector3(cos(a) * 0.42, y, sin(a) * 0.42), Vector3.ONE * (0.03 + 0.018 * (i % 3)), Color("#fff6d8"), 0, -1.0, 0.0, 0, 0.3)
+	# Kern mit drei Spiralarmen aus Sternen
+	var hub := Vector3(0, 7.9, 0)
+	b.blob(hub, Vector3(0.6, 0.48, 0.6), Color("#fff2dc"), 0, -1.0, 0.0, 0, 1.0)
+	b.move(2, hub, 0.7)
+	for arm in 3:
+		var way := range(18).map(func(k: int) -> Vector3:
+			var a := TAU * arm / 3.0 + k * 0.17
+			var d := 0.5 + k * 0.096
+			return hub + Vector3(cos(a) * d, 0.12 * cos(a) * d * 0.5, sin(a) * d))
+		_rohr(b, way, 0.19, tones[arm], 0, -1.0, 7, func(_u: float, v: float) -> float: return 1.0 - 0.9 * v)
+		for k in 11:
+			var a := TAU * arm / 3.0 + k * 0.28 + 0.25
+			var d := 0.75 + k * 0.13
+			b.blob(hub + Vector3(cos(a) * d, 0.06 * cos(a) * d + 0.1 * sin(k * 2.0), sin(a) * d), Vector3.ONE * (0.07 - 0.003 * k), Color("#ffffff").lerp(tones[arm], 0.35), 0, -1.0, 0.0, 0, 0.3)
+	b.move(0)
+
+
+func m_post_pharao(b: M) -> void:
+	var sand := Color("#dcbf86")
+	var blue := Color("#2b7f9c")
+	var red := Color("#b8482e")
+	var gold := Color("#e8b23e")
+	_kasten(b, Vector3(0, 0.35, 0), Vector3(2.6, 0.8, 2.6), sand.darkened(0.06), 1, 0.0, Vector3.ZERO, 0.08)
+	_kasten(b, Vector3(0, 0.95, 0), Vector3(2.15, 0.42, 2.15), sand, 1, 0.0, Vector3.ZERO, 0.06)
+	b.lathe_at(Vector3(0, 1.14, 0), [Vector2(1.02, 0), Vector2(1.08, 0.12), Vector2(1.0, 0.26), Vector2(0.8, 0.3)], 24, sand.lightened(0.1), 1, 0.0)
+	# Papyrussäule aus acht Stängeln, bemalte Bänder
+	b.grid(20, 48, func(u: float, v: float) -> Vector3:
+		var a := TAU * u
+		var r := (0.76 + 0.1 * sin(PI * minf(v * 1.3, 1.0))) * (0.88 + 0.12 * sqrt(absf(sin(a * 4.0))))
+		return Vector3(cos(a) * r, 1.4 + v * 5.7, sin(a) * r), sand, 1, 0.0, func(u: float, v: float) -> Color:
+			var row := roundi(v * 20)
+			if row in [1, 18]: return blue
+			if row in [2, 17, 19]: return gold
+			if row == 16: return red
+			return sand.darkened(0.25 * (1.0 - sqrt(absf(sin(TAU * u * 4.0))))))
+	for y: float in [3.0, 5.0]:
+		b.lathe_at(Vector3(0, y, 0), [Vector2(0.86, 0), Vector2(0.93, 0.04), Vector2(0.93, 1.02), Vector2(0.86, 1.06)], 28, sand.lightened(0.12), 5, 0.05)
+		for e: float in [0.07, 0.99]:
+			b.ring(Vector3(0, y + e, 0), 0.93, 0.035, Vector3.UP, blue, 5, 0.2, 28)
+		for i in 10:   # Zeichen rundum
+			var a := TAU * i / 10.0
+			var turn := Basis(Vector3.UP, -a)
+			var spot := func(up: float, side: float) -> Vector3: return Vector3(0, y + 0.53 + up, 0) + turn * Vector3(0.94, 0, side)
+			var tone: Color = [blue, red, gold][i % 3]
+			match (i + int(y)) % 5:
+				0:   # Anch
+					_rohr(b, range(9).map(func(k: int) -> Vector3: return spot.call(0.06 + 0.11 * (1.0 - cos(TAU * k / 8.0)), 0.09 * sin(TAU * k / 8.0))), 0.026, gold, 0, 0.7, 5)
+					_rohr(b, [spot.call(0.06, 0.0), spot.call(-0.3, 0.0)], 0.03, gold, 0, 0.7, 5)
+					_rohr(b, [spot.call(0.03, -0.14), spot.call(0.03, 0.14)], 0.028, gold, 0, 0.7, 5)
+				1:   # Auge
+					for s: float in [1.0, -0.6]:
+						_rohr(b, range(9).map(func(k: int) -> Vector3: return spot.call(0.12 * s * sin(PI * k / 8.0), -0.2 + 0.05 * k)), 0.024, blue, 5, 0.1, 5)
+					b.blob(spot.call(0.02, 0.0), Vector3.ONE * 0.065, Color("#2a2430"), 5, 0.4, 0.0, 0, 0.35)
+					_rohr(b, [spot.call(-0.07, 0.03), spot.call(-0.2, 0.08), spot.call(-0.24, 0.18)], 0.022, blue, 5, 0.1, 5)
+				2:   # Wasser
+					for row in 3:
+						_rohr(b, range(9).map(func(k: int) -> Vector3: return spot.call(-0.17 + row * 0.17 + (0.035 if k % 2 else -0.035), -0.2 + 0.05 * k)), 0.02, blue, 5, 0.1, 4)
+				3:   # Sonne
+					_scheibe(b, spot.call(0.08, 0.0) + turn * Vector3(0.02, 0, 0), turn * Vector3.RIGHT, 0.14, gold, red, 0, 0.6, 12)
+					for k in 3:
+						_rohr(b, [spot.call(-0.1, -0.09 + 0.09 * k), spot.call(-0.3, -0.14 + 0.14 * k)], 0.02, red, 5, 0.1, 4)
+				4:   # Feder
+					_rohr(b, [spot.call(-0.3, 0.0), spot.call(0.0, 0.02), spot.call(0.3, -0.05)], 0.055, tone, 5, 0.1, 5, func(_u: float, v: float) -> float: return 0.3 + sin(PI * v))
+	# Lotuskapitell mit Blättern
+	b.lathe_at(Vector3(0, 7.05, 0), [Vector2(0.68, 0), Vector2(0.74, 0.3), Vector2(0.95, 0.65), Vector2(1.22, 0.92), Vector2(1.2, 1.0), Vector2(0, 1.0)], 32, sand.lightened(0.08), 1, 0.0)
+	for i in 16:
+		var a := TAU * i / 16.0
+		var d := Vector3(cos(a), 0, sin(a))
+		_rohr(b, [d * 0.74 + Vector3.UP * 7.05, d * 0.8 + Vector3.UP * 7.4, d * 1.02 + Vector3.UP * 7.75, d * 1.27 + Vector3.UP * 7.98], 0.12, [blue, red, blue, gold][i % 4], 5, 0.1, 6, func(_u: float, v: float) -> float: return 0.35 + 0.9 * sin(PI * (0.15 + 0.7 * v)))
+	_kasten(b, Vector3(0, 8.24, 0), Vector3(2.1, 0.4, 2.1), sand.lightened(0.1), 1, 0.0, Vector3.ZERO, 0.05)
+	_kasten(b, Vector3(0, 8.47, 0), Vector3(2.3, 0.12, 2.3), gold, 0, 0.8, Vector3.ZERO, 0.03)
+	# Goldene Sonnenscheibe zwischen Hörnern, sieht in beide Fahrtrichtungen
+	b.lathe_at(Vector3(0, 8.52, 0), [Vector2(0.6, 0), Vector2(0.55, 0.1), Vector2(0.25, 0.2), Vector2(0.18, 0.32), Vector2(0, 0.34)], 18, gold, 0, 0.85)
+	b.blob(Vector3(0, 9.55, 0), Vector3(0.62, 0.62, 0.16), Color("#ff9a3a"), 0, -1.0, 0.0, 0, 0.9)
+	b.ring(Vector3(0, 9.55, 0), 0.64, 0.07, Vector3.BACK, gold, 0, 0.9, 30)
+	for s: float in [-1.0, 1.0]:
+		_rohr(b, [Vector3(s * 0.1, 8.75, 0), Vector3(s * 0.55, 8.85, 0), Vector3(s * 0.92, 9.25, 0), Vector3(s * 1.0, 9.8, 0), Vector3(s * 0.8, 10.4, 0)], 0.13, gold.lightened(0.1), 0, 0.85, 9, func(_u: float, v: float) -> float: return 1.0 - 0.88 * v * v)
+
+
+func m_post_basalt(b: M) -> void:
+	var stone := Color("#403b4e")
+	var spots := [[Vector3(0, 0, 0), 8.0, 0.62], [Vector3(0.75, 0, 0.35), 5.6, 0.5], [Vector3(-0.72, 0, 0.42), 4.4, 0.5], [Vector3(0.1, 0, -0.85), 6.4, 0.52], [Vector3(0.95, 0, -0.55), 2.7, 0.45], [Vector3(-0.85, 0, -0.55), 3.3, 0.47], [Vector3(0.15, 0, 1.0), 2.3, 0.46], [Vector3(-1.2, 0, 0.0), 1.3, 0.4], [Vector3(1.35, 0, 0.1), 1.2, 0.4]]
+	for i in spots.size():
+		var at: Vector3 = spots[i][0]
+		var tall: float = spots[i][1]
+		var r: float = spots[i][2]
+		var parts := maxi(1, roundi(tall / 1.1))
+		for k in 6:
+			var a := TAU * k / 6.0 + 0.2 * sin(i * 3.0)
+			var e := TAU * (k + 1) / 6.0 + 0.2 * sin(i * 3.0)
+			var p := Vector3(cos(a), 0, sin(a)) * r
+			var q := Vector3(cos(e), 0, sin(e)) * r
+			var n := (p + q).normalized()
+			for part in parts:
+				var low := -0.4 + (tall + 0.4) * part / parts
+				var high := -0.4 + (tall + 0.4) * (part + 1) / parts
+				var bulge := 1.0 + 0.035 * sin(part * 2.7 + i)
+				var tone := stone.lightened(0.09 * sin(part * 1.9 + k * 1.3 + i))
+				_flaeche(b, [at + p * bulge + Vector3.UP * (low + 0.05), at + q * bulge + Vector3.UP * (low + 0.05), at + q * bulge + Vector3.UP * (high - 0.05), at + p * bulge + Vector3.UP * (high - 0.05)], n, tone, 1, 0.12)
+				_flaeche(b, [at + p * bulge + Vector3.UP * (high - 0.05), at + q * bulge + Vector3.UP * (high - 0.05), at + q * 0.93 + Vector3.UP * high, at + p * 0.93 + Vector3.UP * high], (n + Vector3.UP).normalized(), tone.lightened(0.14), 1, 0.12)
+				if part > 0:
+					_flaeche(b, [at + p * 0.93 + Vector3.UP * low, at + q * 0.93 + Vector3.UP * low, at + q * bulge + Vector3.UP * (low + 0.05), at + p * bulge + Vector3.UP * (low + 0.05)], (n + Vector3.DOWN).normalized(), tone.darkened(0.3), 1, 0.1)
+			_flaeche(b, [at + p * 0.93 + Vector3.UP * tall, at + q * 0.93 + Vector3.UP * tall, at + Vector3.UP * (tall + 0.03)], Vector3.UP, stone.lightened(0.16), 1, 0.12)
+	# Lava läuft in den Fugen herab und sammelt sich am Fuß
+	for i in 7:
+		var a := i * 0.9 + 0.35
+		var from: float = [5.4, 3.1, 6.2, 2.4, 4.2, 5.0, 3.6][i]
+		var d := Vector3(cos(a), 0, sin(a))
+		_rohr(b, range(12).map(func(k: int) -> Vector3:
+			var t := k / 11.0
+			return d * (0.62 + 0.75 * t * t + 0.04 * sin(k * 2.2 + i)) + Vector3(0.05 * sin(k * 1.7 + i), lerpf(from, 0.05, t), 0.05 * cos(k * 2.3))), 0.085, Color("#ff7a1c"), 0, -1.0, 6, func(_u: float, v: float) -> float: return 0.35 + 0.9 * v)
+		b.blob(d * 1.32 + Vector3.UP * 0.05, Vector3(0.36, 0.12, 0.3), Color("#ffa030"), 0, -1.0, 0.25, i, 0.5)
+	for i in 10:
+		var a := i * 2.4
+		b.blob(Vector3(cos(a) * 1.35, 0.02, sin(a) * 1.3), Vector3(0.34, 0.24 + 0.08 * (i % 3), 0.32), stone.darkened(0.12), 1, 0.05, 0.36, i, 0.5)
+	# Feuerschale
+	b.lathe_at(Vector3(0, 7.95, 0), [Vector2(0.35, 0), Vector2(0.62, 0.14), Vector2(0.85, 0.42), Vector2(0.92, 0.58), Vector2(0.84, 0.62), Vector2(0.72, 0.5), Vector2(0, 0.42)], 20, Color("#5a4a48"), 0, 0.5)
+	b.blob(Vector3(0, 8.42, 0), Vector3(0.72, 0.13, 0.72), Color("#ff8a24"), 0, -1.0, 0.25, 3, 0.7)
+	for i in 9:
+		var a := i * 2.4
+		var d: float = 0.0 if i == 0 else 0.42
+		var tall := 1.75 if i == 0 else 0.75 + 0.35 * absf(sin(i * 2.0))
+		var foot := Vector3(cos(a) * d, 8.4, sin(a) * d)
+		b.move(4 if i % 2 == 0 else 6, foot, 3.0 + 0.4 * i, 0.12, i * 0.9)
+		_rohr(b, [foot, foot + Vector3(0.05 * sin(i), tall * 0.35, 0.04), foot + Vector3(-0.07 * cos(i), tall * 0.7, -0.05), foot + Vector3(0.05, tall, 0)], 0.27 if i == 0 else 0.19, Color("#ffcf4a") if i % 2 == 0 else Color("#ff7a20"), 0, -1.0, 8, func(_u: float, v: float) -> float: return [0.75, 1.0, 0.6, 0.02][roundi(v * 3.0)])
+	b.move(0)
+	for i in 8:
+		b.move(11, Vector3(0, 8.7, 0), 0.4 + 0.05 * i, 2.2, i * 0.125)
+		b.blob(Vector3(0.4 * sin(i * 2.0), 8.7, 0.4 * cos(i * 2.0)), Vector3.ONE * 0.045, Color("#ffc05a"), 0, -1.0, 0.0, 0, 0.3)
+	b.move(0)
