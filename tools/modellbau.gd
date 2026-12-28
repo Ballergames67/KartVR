@@ -35,7 +35,7 @@ var inside := false
 var _noise := FastNoiseLite.new()
 
 
-## Bewegtes Teil. kind siehe toon_anim.gdshader (1-3 drehen um x/y/z, 4-6 pendeln, 7 heben, 10 atmen, 11 aufsteigen, 13 blinken).
+## Bewegtes Teil. pivot im Raum des Modells, nicht des Bauplatzes (place). kind siehe toon_anim.gdshader (1-3 drehen um x/y/z, 4-6 pendeln, 7 heben, 10 atmen, 11 aufsteigen, 13 blinken).
 func move(kind: int, pivot := Vector3.ZERO, speed := 1.0, amount := 0.0, shift := 0.0) -> void:
 	_moving = _moving or kind > 0
 	move_a = Color(pivot.x, pivot.y, pivot.z, kind)

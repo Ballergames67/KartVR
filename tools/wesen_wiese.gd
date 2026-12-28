@@ -601,5 +601,162 @@ func m_husky(b: M) -> void:
 	b.move(0)
 
 
+func _rentier(b: M, at: Vector3, shift: float, red_nose: bool) -> void:
+	var before := b.place
+	b.place = before * Transform3D(Basis.IDENTITY, at)
+	var fur := Color("#7a5436")
+	var pale := Color("#e6d6bd")
+	var dark := Color("#3f2a1c")
+	var k := Koerper.new(FELL)
+	k.ball(Vector3(0, 0.98, 0.05), Vector3(0.17, 0.19, 0.38), fur, 0.08)
+	k.ball(Vector3(0, 1.02, -0.24), Vector3(0.165, 0.22, 0.2), fur, 0.09)
+	k.limb([Vector3(0, 1.08, -0.3), Vector3(0, 1.3, -0.5), Vector3(0, 1.44, -0.56)], [0.15, 0.115, 0.09], [fur, pale, fur], 0.08)
+	k.ball(Vector3(0, 1.48, -0.62), Vector3(0.085, 0.09, 0.115), fur, 0.04)
+	k.ball(Vector3(0, 1.43, -0.77), Vector3(0.058, 0.055, 0.11), pale, 0.05, Vector3(0.3, 0, 0))
+	k.ball(Vector3(0, 1.1, 0.44), Vector3(0.05, 0.08, 0.05), pale, 0.03)
+	_paar(func(s: float) -> void: k.limb([Vector3(s * 0.07, 1.53, -0.57), Vector3(s * 0.22, 1.53, -0.55)], [0.032, 0.012], fur, 0.025))
+	for z: float in [-0.25, 0.32]:
+		_paar(func(s: float) -> void:
+			var back := z > 0.0
+			var hip := Vector3(s * 0.1, 0.92, z)
+			# Galopp: vorn und hinten im Wechsel, links und rechts leicht versetzt
+			var beat := shift + (PI if back else 0.0) + s * 0.35
+			k.limb([hip, Vector3(s * 0.105, 0.66, z - (0.03 if back else 0.0)), Vector3(s * 0.1, 0.42, z + (0.07 if back else -0.01)), Vector3(s * 0.1, 0.1, z)], [0.09, 0.058, 0.033, 0.03], [fur, fur, dark, dark], 0.04)
+			k.swing(4, hip, 13.0, 0.62, beat, hip, Vector3(s * 0.1, 0.42, z), 0.19)
+			b.move(4, b.place * hip, 13.0, 0.62, beat)
+			b.rod(Vector3(s * 0.1, 0.12, z), Vector3(s * 0.1, 0.0, z - 0.02), 0.033, 0.043, Color("#1d1410"), 6, 0.3, 7)
+			b.move(0))
+	k.upright = 0.8
+	k.tint = func(p: Vector3, n: Vector3, c: Color) -> Color: return c.lerp(pale, 0.8 * smoothstep(0.4, 0.85, -n.y) * smoothstep(0.75, 0.85, p.y)).lerp(dark, 0.4 * smoothstep(0.6, 0.95, n.y) * smoothstep(-0.4, -0.2, p.z))
+	k.into(b, 0.017, 1400)
+	_paar(func(s: float) -> void:
+		_auge(b, Vector3(s * 0.07, 1.505, -0.685), 0.024, Vector3(s * 0.85, 0.05, -0.5), Color("#2a170c"), dark)
+		var stem := [Vector3(s * 0.04, 1.56, -0.57), Vector3(s * 0.15, 1.75, -0.48), Vector3(s * 0.3, 1.98, -0.46), Vector3(s * 0.27, 2.24, -0.56)]
+		for i in 3:
+			b.rod(stem[i], stem[i + 1], 0.026 - i * 0.006, 0.02 - i * 0.006, pale.darkened(0.28), 2, 0.1, 6)
+		for t: Array in [[0.4, Vector3(0.0, 0.1, -0.2)], [1.3, Vector3(0.14, 0.14, 0.02)], [2.1, Vector3(0.14, 0.14, 0.04)]]:
+			var root: Vector3 = stem[int(t[0])].lerp(stem[int(t[0]) + 1], fmod(t[0], 1.0))
+			b.rod(root, root + t[1] * Vector3(s, 1, 1), 0.015, 0.004, pale.darkened(0.2), 2, 0.1, 6))
+	b.blob(Vector3(0, 1.415, -0.885), Vector3.ONE * (0.042 if red_nose else 0.027), Color("#ff3b2a") if red_nose else Color("#1c1311"), 0, -1.0 if red_nose else 0.6, 0.0, 0, 0.5)
+	# Geschirr mit Schellen
+	b.ring(Vector3(0, 1.1, -0.33), 0.2, 0.017, Vector3(0, 0.6, -1), Color("#b3202a"), 6, 0.3, 14, Vector3(0.85, 1, 1.15))
+	b.rod(Vector3(0, 0.98, 0.0), Vector3(0, 0.98, 0.06), 0.197, 0.197, Color("#b3202a"), 6, 0.3, 16)
+	for i in 5:
+		var a := (i - 2) * 0.5
+		b.blob(Vector3(sin(a) * 0.17, 1.02 - cos(a) * 0.14, -0.43 + cos(a) * 0.02), Vector3.ONE * 0.026, Color("#e0a92e"), 0, 0.85, 0.0, 0, 0.35)
+	b.place = before
+
+
+func m_schlitten(b: M) -> void:
+	for row in 2:
+		_paar(func(s: float) -> void: _rentier(b, Vector3(s * 0.42, 0, -4.85 + row * 1.55), row * 1.9 + s * 0.8, row == 0 and s < 0.0))
+	var red := Color("#a81c26")
+	var gold := Color("#d9a032")
+	var wood := Color("#6e4224")
+	# Leinen
+	_paar(func(s: float) -> void:
+		b.rod(Vector3(s * 0.42, 1.0, -4.6), Vector3(s * 0.42, 1.0, -3.3), 0.014, 0.014, Color("#5a1a1c"), 6, 0.2, 5)
+		b.rod(Vector3(s * 0.42, 1.0, -3.3), Vector3(s * 0.25, 0.72, -1.55), 0.014, 0.014, Color("#5a1a1c"), 6, 0.2, 5))
+	# Wanne: geschwungene Schale mit goldenem Rand
+	var side := func(z: float) -> Vector2:   # Unterkante, Oberkante
+		var t := inverse_lerp(-1.6, 1.25, z)
+		return Vector2(0.42 + 0.5 * pow(maxf(0.0, 0.3 - t) / 0.3, 2.0), 0.86 + 0.42 * pow(maxf(0.0, 0.32 - t) / 0.32, 1.6) + 0.75 * smoothstep(0.62, 1.0, t))
+	_paar(func(s: float) -> void:
+		for skin_: float in [0.0, 0.05]:
+			b.inside = (s < 0.0) == (skin_ == 0.0)
+			b.grid(8, 26, func(u: float, v: float) -> Vector3:
+				var z := lerpf(-1.6, 1.25, u)
+				var e: Vector2 = side.call(z)
+				var bulge := 0.52 + 0.13 * sin(PI * v * 0.8) * sin(PI * clampf(u * 1.1, 0.0, 1.0)) - 0.32 * pow(maxf(0.0, 0.25 - u) / 0.25, 2.0) - skin_
+				return Vector3(s * bulge, lerpf(e.x, e.y, v), z), red.darkened(0.35) if skin_ > 0.0 else red, 0, 0.75, func(u: float, v: float) -> Color:
+					if skin_ > 0.0: return red.darkened(0.4)
+					return gold if absf(v - 0.125) < 0.02 else (red.darkened(0.25) if v < 0.1 else red))
+			if skin_ == 0.0:   # goldene Sterne entlang der Wand
+				for i in 5:
+					var u := 0.3 + i * 0.15
+					var e: Vector2 = side.call(lerpf(-1.6, 1.25, u))
+					var at := Vector3(s * (0.53 + 0.13 * sin(PI * 0.44) * sin(PI * clampf(u * 1.1, 0.0, 1.0))), lerpf(e.x, e.y, 0.55), lerpf(-1.6, 1.25, u))
+					for r in 3:
+						var way_ := Vector3(0, sin(r * PI / 3.0), cos(r * PI / 3.0)) * 0.085
+						b.rod(at - way_, at + way_, 0.012, 0.012, gold, 0, 0.8, 5)
+		b.inside = false
+		var last := Vector3.ZERO
+		for i in 21:
+			var z := lerpf(-1.6, 1.25, i / 20.0)
+			var u := i / 20.0
+			var e: Vector2 = side.call(z)
+			var p := Vector3(s * (0.52 + 0.13 * sin(PI * 0.8) * sin(PI * clampf(u * 1.1, 0.0, 1.0)) - 0.32 * pow(maxf(0.0, 0.25 - u) / 0.25, 2.0) - 0.02), e.y, z)
+			if i > 0:
+				b.rod(last, p, 0.034, 0.034, gold, 0, 0.8, 7)
+			last = p
+		# Kufen, vorn eingerollt
+		var way: Array[Vector3] = []
+		for i in 9:
+			var a := -0.6 + i * 0.52
+			way.append(Vector3(s * 0.5, 0.36 - cos(a) * 0.3 * (1.0 - i * 0.055), -1.55 - sin(a) * 0.3 * (1.0 - i * 0.055)))
+		way.push_front(Vector3(s * 0.5, 0.045, 1.45))
+		for i in way.size() - 1:
+			b.rod(way[i], way[i + 1], 0.036, 0.036, gold.darkened(0.1), 0, 0.7, 8)
+		for z: float in [-0.95, 0.0, 0.95]:
+			b.rod(Vector3(s * 0.5, 0.06, z), Vector3(s * 0.46, 0.48, z), 0.03, 0.026, wood, 2, 0.1, 8))
+	b.box(Vector3(0, 0.45, -0.1), Vector3(0.98, 0.07, 2.35), wood, 2, 0.1, Vector3.ZERO, 0.3)
+	b.inside = true
+	b.grid(6, 12, func(u: float, v: float) -> Vector3: return Vector3(lerpf(-0.54, 0.54, u), lerpf(0.45, 1.58, v), 1.22 + 0.1 * sin(PI * v) - 0.08 * cos((u - 0.5) * PI)), red, 0, 0.7)
+	b.inside = false
+	b.grid(6, 12, func(u: float, v: float) -> Vector3: return Vector3(lerpf(-0.54, 0.54, u), lerpf(0.45, 1.58, v), 1.17 + 0.1 * sin(PI * v) - 0.08 * cos((u - 0.5) * PI)), red.darkened(0.35), 0, 0.4)
+	for back in 2:
+		b.inside = back == 1
+		b.grid(6, 10, func(u: float, v: float) -> Vector3: return Vector3(lerpf(-0.24, 0.24, u), lerpf(0.88, 1.27, v), -1.58 - 0.07 * cos((u - 0.5) * PI) + 0.03 * back), red.darkened(0.35 * back), 0, 0.7)
+	b.inside = false
+	b.box(Vector3(0, 0.72, -0.25), Vector3(0.96, 0.12, 0.4), Color("#4a1a20"), 6, 0.2, Vector3.ZERO, 0.45)
+	# Geschenkesack
+	var sack := Koerper.new(13)
+	sack.grain = 0.0
+	sack.ball(Vector3(0, 1.0, 0.68), Vector3(0.46, 0.5, 0.44), Color("#8a6238"), 0.1)
+	sack.ball(Vector3(0.05, 1.4, 0.64), Vector3(0.36, 0.34, 0.34), Color("#8a6238"), 0.12)
+	sack.limb([Vector3(0.05, 1.6, 0.62), Vector3(0.06, 1.8, 0.6), Vector3(0.05, 1.95, 0.6)], [0.22, 0.13, 0.22], Color("#8a6238"), 0.07)
+	sack.cut(Vector3(0.05, 2.0, 0.6), Vector3(0.17, 0.12, 0.17), Color("#4a3018"), 0.03)
+	sack.relief = func(p: Vector3, _n: Vector3) -> float: return 0.012 * sin(atan2(p.x, p.z - 0.62) * 13.0 + p.y * 3.0) * smoothstep(0.9, 1.7, p.y) + 0.012 * sin(p.y * 17.0 + p.x * 9.0)
+	sack.into(b, 0.03, 1600)
+	b.ring(Vector3(0.06, 1.79, 0.6), 0.145, 0.025, Vector3.UP, gold, 13, 0.1, 16)
+	for g: Array in [[Vector3(-0.3, 1.0, 0.22), 0.27, Color("#2f7a3c"), gold, 0.3], [Vector3(0.26, 0.98, 0.18), 0.23, Color("#2456a8"), Color("#f0ece2"), -0.4], [Vector3(0.05, 2.02, 0.58), 0.2, Color("#c8342e"), Color("#f0ece2"), 0.7], [Vector3(-0.28, 1.62, 0.95), 0.2, Color("#7a3a94"), gold, -0.2]]:
+		var turn := Vector3(0.12, g[4], 0.08)
+		b.box(g[0], Vector3.ONE * g[1], g[2], 0, 0.45, turn, 0.08)
+		b.box(g[0], Vector3(g[1] * 0.2, g[1] * 1.03, g[1] * 1.03), g[3], 13, 0.3, turn, 0.04)
+		b.box(g[0], Vector3(g[1] * 1.03, g[1] * 1.03, g[1] * 0.2), g[3], 13, 0.3, turn, 0.04)
+		for t: float in [-1.0, 1.0]:
+			b.ring(g[0] + Vector3(t * g[1] * 0.2, g[1] * 0.6, 0), g[1] * 0.17, g[1] * 0.05, Vector3(0, 0.2, 1), g[3], 13, 0.3, 8)
+	# Kutscher: ein Lebkuchenmann mit Mütze, hält die Leinen
+	var cookie := Color("#a8662e")
+	var icing := Color("#f6f0e6")
+	b.move(6, Vector3(0, 0.75, -0.25), 6.5, 0.05)
+	var m := Koerper.new(4)
+	m.grain = 0.0
+	m.ball(Vector3(0, 1.1, -0.27), Vector3(0.22, 0.31, 0.12), cookie, 0.05)
+	m.ball(Vector3(0, 1.56, -0.3), Vector3(0.24, 0.23, 0.12), cookie, 0.06)
+	_paar(func(s: float) -> void:
+		m.limb([Vector3(s * 0.16, 1.28, -0.28), Vector3(s * 0.34, 1.16, -0.36), Vector3(s * 0.27, 1.08, -0.6)], [0.095, 0.085, 0.09], cookie, 0.05)
+		m.limb([Vector3(s * 0.1, 0.86, -0.28), Vector3(s * 0.15, 0.83, -0.55), Vector3(s * 0.16, 0.62, -0.72)], [0.11, 0.1, 0.1], cookie, 0.05))
+	m.swing(6, Vector3(0, 0.75, -0.25), 6.5, 0.05, 0.0, Vector3(0, 0.7, -0.3), Vector3(0, 0.95, -0.3))
+	m.into(b, 0.02, 1700)
+	b.move(6, Vector3(0, 0.75, -0.25), 6.5, 0.05)
+	_paar(func(s: float) -> void:
+		_auge(b, Vector3(s * 0.085, 1.61, -0.405), 0.035, Vector3(s * 0.1, 0, -1), Color("#3a2010"), cookie.darkened(0.2))
+		b.ring(Vector3(s * 0.285, 1.09, -0.52), 0.095, 0.014, Vector3(s * -0.3, -0.3, -1), icing, 5, 0.2, 14)
+		b.rod(Vector3(s * 0.26, 1.08, -0.68), Vector3(s * 0.3, 0.98, -1.65), 0.012, 0.012, Color("#5a1a1c"), 6, 0.2, 5))
+	for i in 7:
+		var a := (i - 3) * 0.3
+		b.blob(Vector3(sin(a) * 0.11, 1.555 - cos(a) * 0.075, -0.415), Vector3(0.018, 0.016, 0.012), icing, 5, 0.2, 0.0, 0, 0.35)
+	for y: float in [1.0, 1.12, 1.24]:
+		b.blob(Vector3(0, y, -0.392), Vector3(0.028, 0.028, 0.018), Color("#d6342c"), 0, 0.8, 0.0, 0, 0.4)
+	b.ring(Vector3(0, 1.73, -0.29), 0.185, 0.042, Vector3(0, 1, 0.1), icing, 13, 0.0, 18, Vector3(1, 1, 0.8))
+	b.rod(Vector3(0, 1.74, -0.29), Vector3(0.04, 1.96, -0.22), 0.175, 0.09, red, 13, 0.0, 14)
+	b.rod(Vector3(0.04, 1.95, -0.22), Vector3(0.18, 2.02, -0.1), 0.09, 0.03, red, 13, 0.0, 12)
+	b.blob(Vector3(0.21, 1.99, -0.07), Vector3.ONE * 0.06, icing, 13, 0.0, 0.1, 1, 0.6)
+	b.move(0)
+	for i in 3:
+		b.rod(Vector3(-0.23 + i * 0.05, 1.37, -0.34), Vector3(-0.18 + i * 0.05, 1.37, -0.42), 0.02, 0.02, Color("#2f7a3c"), 13, 0.0, 6)
+
+
 func _init() -> void:
-	fern = {husky = 1200, triceratops = 550, triceratops_lauf = 550, steinbock = 800, hirsch_licht = 600, murmeltier = 350}
+	fern = {husky = 1200, schlitten = 1700, triceratops = 550, triceratops_lauf = 550, steinbock = 800, hirsch_licht = 600, murmeltier = 350}
