@@ -1,0 +1,7 @@
+# Für render.com: „New > Blueprint“, dieses Repository und den Zweig wählen, fertig.
+services:
+  - type: web
+    name: kartvr
+    runtime: docker
+    plan: free
+    healthCheckPath: /gesund

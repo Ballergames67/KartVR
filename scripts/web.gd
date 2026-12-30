@@ -11,9 +11,9 @@ static func active() -> bool:
 
 
 ## Läuft gerade eine VR-Sitzung im Browser?
+static var _session := false
 static func in_vr() -> bool:
-	var xr := XRServer.find_interface("WebXR")
-	return xr != null and xr.is_initialized()
+	return _session
 
 
 ## Objekt aus der Webseite: KartLader, KartNetz oder KartStimme
@@ -107,8 +107,12 @@ static func setup_vr(net: Node) -> void:
 	var xr: Variant = XRServer.find_interface("WebXR")
 	if xr == null:
 		return
-	xr.session_started.connect(func() -> void: net.headset_changed.emit(true))
-	xr.session_ended.connect(func() -> void: net.headset_changed.emit(false))
+	xr.session_started.connect(func() -> void:
+		_session = true
+		net.headset_changed.emit(true))
+	xr.session_ended.connect(func() -> void:
+		_session = false
+		net.headset_changed.emit(false))
 	xr.session_failed.connect(func(why: String) -> void: js("KartSeite").say("VR geht hier nicht: " + why))
 	_enter = JavaScriptBridge.create_callback(func(_args: Array) -> void:
 		if xr.is_initialized():

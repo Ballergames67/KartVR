@@ -16,7 +16,7 @@ mkdir -p "$ziel"
 "$GODOT" --headless --path . --import
 "$GODOT" --headless --path . "$art" Web "$ziel/index.html"
 test -s "$ziel/index.pck" # Godot meldet Fehler beim Export nicht immer.
-cp web/kartlader.js web/kartnetz.js web/kartstimme.js web/kartklang.worklet.js "$ziel/"
+cp web/kartlader.js web/kartnetz.js web/kartstimme.js web/kartklang.worklet.js web/fremd/* "$ziel/"
 node web/pakete.mjs kopieren "$ziel"
 node web/pakete.mjs packen "$ziel"
 echo "Fertig. Starten: npm start --prefix web"

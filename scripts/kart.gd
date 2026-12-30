@@ -135,6 +135,7 @@ func setup(p_race: Race, start_distance: float, start_lateral: float) -> void:
 	_fade.material_override = black
 	_fade.visible = false
 	hands.setup(self)
+	RenderingServer.global_shader_parameter_set("road_blur", 0.0) # Hinter dem Menü steht alles still.
 
 
 ## Anzeige im Rennen, nicht zu sehen, solange das Menü offen ist.

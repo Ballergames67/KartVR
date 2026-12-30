@@ -135,6 +135,11 @@ $GODOT_HEAD_INCLUDE
 		const list = await fetch("dateien.json");
 		if (!list.ok) throw new Error("dateien.json fehlt");
 		window.KartLader.list = await list.json();
+		// Godot zeichnet in VR über WebXR Layers. Die Quest kann das von sich aus, andere Browser brauchen Nachhilfe.
+		if (navigator.xr && !window.XRWebGLBinding?.prototype.createProjectionLayer) {
+			await new Promise((done, failed) => document.head.append(Object.assign(document.createElement("script"), { src: "webxr-layers-polyfill.min.js", onload: done, onerror: failed })));
+			new WebXRLayersPolyfill();
+		}
 		await new Engine($GODOT_CONFIG).startGame({
 			onProgress(now, all) {
 				if (!all) return;

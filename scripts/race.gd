@@ -179,8 +179,15 @@ func same_team(a: Racer, b: Racer) -> bool:
 func _on_headset(on: bool) -> void:
 	get_viewport().use_xr = on
 	kart.use_camera()
-	if not on:
-		_on_look_away()
+	if on:
+		return
+	_on_look_away()
+	# Nach der Sitzung hat das Bild keine Größe mehr und bliebe schwarz, bis man das Fenster zieht.
+	var view := get_viewport().get_viewport_rid()
+	var size := get_window().size
+	RenderingServer.viewport_set_size(view, size.x, size.y + 1)
+	await get_tree().process_frame
+	RenderingServer.viewport_set_size(view, size.x, size.y)
 
 
 func _start_xr() -> void:

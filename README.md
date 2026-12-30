@@ -22,6 +22,39 @@ VR-Kartrennen im Fantasy-Stil mit echten Oberflächen für die Meta Quest 3, geb
 
 Wer das Lenkrad hält, dessen Hand klebt daran, auch wenn die echte Hand abrutscht. Erst Grip loslassen löst sie.
 
+## Im Browser spielen
+
+Dasselbe Spiel läuft auch im Browser, mit Online-Mehrspieler und Sprachchat. Es ist der echte Godot-Export, Strecken, Fahrgefühl und Regeln kommen aus denselben Skripten.
+
+```bash
+npm ci --prefix web
+web/bauen.sh
+npm start --prefix web
+```
+
+Danach läuft es auf `http://localhost:8080`. Zum Bauen braucht es Godot 4.7.2 mit den Web-Exportvorlagen und Node ab 20. Heißt das Programm nicht `godot`, zeigt die Umgebungsvariable `GODOT` darauf.
+
+**Ins Netz stellen:** Der Server (`web/server.js`) muss mit laufen, reiner Dateispeicher wie GitHub Pages reicht nicht. Mikrofon und Spiel verlangen `https`. Mit dem `Dockerfile` geht es bei jedem Anbieter, der Container startet und WebSockets durchlässt, für render.com liegt `render.yaml` bei. Nur mal eben mit Freunden: `cloudflared tunnel --url http://localhost:8080` gibt dem eigenen Rechner eine https-Adresse.
+
+**Zusammen fahren:** „Koop“, dann „Lobby eröffnen“. Die anderen sehen die Lobby in der Liste, tippen den fünfstelligen Code ein oder öffnen den Link von „Einladung kopieren“. Browser und Brillen-App können nicht zusammen fahren, weil Browser kein UDP dürfen.
+
+**Sprachchat:** Beim Betreten der Lobby fragt der Browser nach dem Mikrofon. In der Lobby und beim Ergebnis hört jeder jeden. Im Rennen ist man bis 8 m voll zu hören, wird dann leiser und ist ab 70 m still, die Stimme kommt aus der Richtung des Karts. Wer spricht, dessen Name leuchtet grün. **M** schaltet das eigene Mikrofon stumm, in den Einstellungen gibt es „Mikrofon“ (aus, immer an, Taste **V** halten) und „Stimmen“ (Lautstärke). In der Lobby schaltet ein Klick auf einen Mitspieler ihn für einen selbst stumm.
+
+**VR im Browser:** Mit Brille erscheint oben rechts „In VR spielen“. Das Menü öffnet dort der linke Daumenstick, weil die Menü-Taste dem Browser gehört. Die Hupe liegt auf dem rechten.
+
+| Datei | Aufgabe |
+|---|---|
+| `web/server.js` | liefert das Spiel aus, führt die Lobbys, leitet Pakete weiter, wenn zwei Browser keine direkte Leitung schaffen |
+| `web/kartnetz.js`, `scripts/web_peer.gd` | direkte Leitungen zwischen allen Spielern (WebRTC) anstelle von ENet |
+| `web/kartstimme.js`, `scripts/voice.gd` | Sprachchat |
+| `web/kartlader.js`, `web/pakete.mjs`, `scripts/web.gd` | Modelle und Lieder laden erst mit der Strecke |
+| `web/seite.html` | die Seite rund um das Spiel |
+| `shaders/farbe.gdshaderinc` | gleicht die Farben zwischen den beiden Renderern an |
+
+Hinter sehr strengen Routern läuft alles über den Server. Wer das vermeiden will, trägt in `ICE_SERVERS` einen eigenen TURN-Server ein. Mit `?relais` in der Adresse lässt sich der Weg über den Server erzwingen.
+
+Nach neuen Modellen oder Strecken einmal `godot --headless --path . --xr-mode off --fixed-fps 60 -s tools/web_pakete.gd` aufrufen, das schreibt `web/pakete.json` neu. `npm test --prefix web` prüft den Server.
+
 ## Flugzeug, U-Boot, Jetski
 
 Auf jeder Strecke führen zwei oder drei Passagen durch ein Portal. Dahinter verwandelt sich das Fahrzeug, am Ausgangsportal wird es wieder zum Auto. Gegner und Mitspieler verwandeln sich mit.
