@@ -2,7 +2,7 @@ class_name SettingsMenu
 extends Node3D
 ## Alle Menüs auf einer Tafel im Raum: Hauptmenü, Streckenwahl, Garage, Lobby, Ergebnis, Einstellungen.
 ## Bedienen: mit der starken Hand zeigen, Trigger drücken. Pause: Menü-Taste. B und Y schließen die Tafel nur, im Rennen driften sie.
-## Am Desktop: Maus nicht nötig, Pfeiltasten und Enter; Adressen lassen sich auch tippen.
+## Am Desktop: Maus oder Pfeiltasten und Enter; Adressen lassen sich auch tippen.
 ## Aussehen und Bewegung kommen aus UiKit, die 3D-Bühne vor der Tafel aus UiStage.
 
 const SIZE := Vector2(1536, 960)
@@ -75,6 +75,9 @@ var _shown_cup := 0
 var _class_hint := ""
 var _unlocked := ""
 var _next_label: Label
+var _load_label: Label
+## Kleine Lautsprecher an den Startplätzen der Lobby, Spieler -> Zeichen
+var _talk_badges: Dictionary[int, UiShape] = {}
 var _step := 0
 ## Knopf, der beim Öffnen einer Seite gewählt ist
 var _first := 0
@@ -117,6 +120,8 @@ func setup(p_race: Race) -> void:
 	_laser.visible = false
 	_shown_cup = Net.cup if Net.cup >= 0 else TrackList.cup_of(maxi(Net.choice, 0))
 	Net.changed.connect(_on_net_changed)
+	if Net.voice:
+		Net.voice.talk_changed.connect(_show_talking)
 
 
 func open() -> void:
@@ -151,8 +156,16 @@ func show_loading(title: String) -> void:
 	band.rim = 7
 	kit.root.add_child(band)
 	kit.label(Rect2(100, 8, 1000, 84), title, 72, UiKit.YELLOW, HORIZONTAL_ALIGNMENT_LEFT, band, true)
-	kit.label(Rect2(102, 88, 1000, 46), "%s  ·  %s" % [SpeedClass.title(Net.engine), TrackList.ALL[index].info] if index >= 0 else "wird geladen ...", 34, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, band)
+	_load_label = kit.label(Rect2(102, 88, 1000, 46), "%s  ·  %s" % [SpeedClass.title(Net.engine), TrackList.ALL[index].info] if index >= 0 else "wird geladen ...", 34, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, band)
 	kit.refresh()
+
+
+## Nur im Browser: Die Strecke kommt noch aus dem Netz, part geht von 0 bis 1.
+func show_progress(part: float) -> void:
+	var text := "Strecke wird geladen  ·  %d %%" % roundi(part * 100.0)
+	if is_instance_valid(_load_label) and _load_label.text != text:
+		_load_label.text = text
+		kit.refresh()
 
 
 func _show(p_page: Page) -> void:
@@ -177,6 +190,7 @@ func _show(p_page: Page) -> void:
 func close() -> void:
 	is_open = false
 	visible = false
+	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
 	race.kart.show_hud(true)
 	race.kart.hands.visible = true
 	_laser.visible = false
@@ -207,7 +221,7 @@ func _on_net_changed() -> void:
 	elif not Net.active and page == Page.LOBBY:
 		show_page(Page.MULTI)
 	elif page in [Page.MULTI, Page.KEYPAD, Page.LOBBY]:
-		if page == Page.MULTI and not Net.active and not Net.connecting and Net._finder == null:
+		if page == Page.MULTI and not Net.active and not Net.connecting and not Net.searching:
 			Net.search(true) # nach einem gescheiterten Beitritt weitersuchen
 		_rebuild()
 
@@ -278,7 +292,7 @@ func _build_home() -> void:
 	else:
 		kit.header("Auf die Plätze!", "", UiKit.RED)
 		_card(Rect2(PAD + 6, 196, 440, 560), "Solo", "Gegen Computergegner", "solo", show_page.bind(Page.MODE), UiKit.ORANGE)
-		_card(Rect2(PAD + 480, 196, 440, 560), "Koop", "Zusammen im WLAN", "koop", show_page.bind(Page.MULTI), UiKit.TEAL)
+		_card(Rect2(PAD + 480, 196, 440, 560), "Koop", "Zusammen online" if Web.active() else "Zusammen im WLAN", "koop", show_page.bind(Page.MULTI), UiKit.TEAL)
 		_button(Rect2(PAD, FOOT, 920, FOOT_HIGH), "Einstellungen", show_page.bind(Page.SETTINGS), UiKit.GREY, 44)
 	_own_driver(not pause)
 
@@ -608,7 +622,14 @@ func _build_settings() -> void:
 		["Musik", ["Aus", "Leise", "Normal", "Laut"][GameSettings.music], func(step: int) -> void: GameSettings.music = posmod(GameSettings.music + step, 4)],
 		["Geräusche", "An" if GameSettings.sound else "Aus", func(_step: int) -> void: GameSettings.sound = not GameSettings.sound],
 	]
-	_rows(Rect2(PAD + 130, 184, SIZE.x - PAD * 2 - 260, 600), rows)
+	if Web.active():
+		rows.append(["Mikrofon", Voice.MODES[GameSettings.voice], func(step: int) -> void:
+			GameSettings.voice = posmod(GameSettings.voice + step, 3)
+			Voice.apply(), UiKit.GREEN])
+		rows.append(["Stimmen", Voice.VOLUMES[GameSettings.voice_volume], func(step: int) -> void:
+			GameSettings.voice_volume = posmod(GameSettings.voice_volume + step, 4)
+			Voice.apply(), UiKit.GREEN])
+	_rows(Rect2(PAD + 130, 176, SIZE.x - PAD * 2 - 260, 624) if rows.size() > 9 else Rect2(PAD + 130, 184, SIZE.x - PAD * 2 - 260, 600), rows)
 	_button(Rect2(PAD, FOOT, 270, FOOT_HIGH), "Zurück", _leave_settings, UiKit.GREY, 44)
 	_button(Rect2(860, FOOT, SIZE.x - 860 - PAD, FOOT_HIGH), "Sitz neu ausrichten", func() -> void: XRServer.center_on_hmd(XRServer.RESET_BUT_KEEP_TILT, true), UiKit.TEAL, 44)
 
@@ -621,7 +642,7 @@ func _build_multi() -> void:
 	kit.header("Zusammen spielen", "", UiKit.TEAL)
 	var wide := (SIZE.x - PAD * 2 - 40) / 2.0
 	kit.panel(Rect2(PAD, 200, wide, 580))
-	kit.label(Rect2(PAD + 30, 216, wide - 60, 56), "Lobbys im selben WLAN", 42, UiKit.YELLOW, HORIZONTAL_ALIGNMENT_LEFT, null, false, 8)
+	kit.label(Rect2(PAD + 30, 216, wide - 60, 56), "Offene Lobbys" if Web.active() else "Lobbys im selben WLAN", 42, UiKit.YELLOW, HORIZONTAL_ALIGNMENT_LEFT, null, false, 8)
 	var shown := 0
 	for ip: String in Net.lobbies:
 		if shown < 3:
@@ -629,12 +650,12 @@ func _build_multi() -> void:
 			shown += 1
 	if shown == 0:
 		kit.picture(Rect2(PAD + wide / 2 - 130, 320, 260, 220), "koop").modulate = Color(1, 1, 1, 0.5)
-		kit.label(Rect2(PAD + 30, 560, wide - 60, 56), "Suche ...", 44, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+		kit.label(Rect2(PAD + 30, 560, wide - 60, 56), "Gerade keine offen" if Web.active() else "Suche ...", 44, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
 	if Net.notice != "":
 		kit.label(Rect2(PAD + 30, 700, wide - 60, 60), Net.notice, 36, UiKit.YELLOW, HORIZONTAL_ALIGNMENT_CENTER, null, false, 8)
 	var left := PAD + wide + 40
 	_card(Rect2(left, 200, wide - 6, 420), "Lobby eröffnen", "Die anderen treten dir bei", "koop", Net.host, UiKit.ORANGE)
-	_button(Rect2(left, 664, wide - 6, 116), "Adresse eingeben", show_page.bind(Page.KEYPAD), UiKit.BLUE, 48)
+	_button(Rect2(left, 664, wide - 6, 116), "Code eingeben" if Web.active() else "Adresse eingeben", show_page.bind(Page.KEYPAD), UiKit.BLUE, 48)
 	_button(Rect2(PAD, FOOT, 270, FOOT_HIGH), "Zurück", func() -> void:
 		Net.notice = ""
 		if Net.connecting:
@@ -643,15 +664,17 @@ func _build_multi() -> void:
 
 
 func _build_keypad() -> void:
-	if address == "":
+	if address == "" and not Web.active():
 		address = GameSettings.last_address
-	kit.header("Adresse des Hosts", "", UiKit.BLUE)
+	kit.header("Code der Lobby" if Web.active() else "Adresse des Hosts", "", UiKit.BLUE)
 	kit.panel(Rect2(PAD, 184, SIZE.x - PAD * 2, 104))
 	kit.label(Rect2(PAD, 184, SIZE.x - PAD * 2, 104), Net.notice if Net.notice != "" else (address if address != "" else "_"), 64, UiKit.YELLOW, HORIZONTAL_ALIGNMENT_CENTER, null, true)
 	var wide := (SIZE.x - PAD * 2 - 40) / 3.0
 	for row in 4:
 		for i in 3:
 			var key: String = ["123", "456", "789", ".0<"][row][i]
+			if key == "." and Web.active():
+				continue
 			_button(Rect2(PAD + i * (wide + 20), 312 + row * 122, wide, 100), "Löschen" if key == "<" else key, _type_key.bind(key), UiKit.RED if key == "<" else UiKit.BLUE, 54)
 	_back(Page.MULTI)
 	_button(Rect2(790, FOOT, SIZE.x - 790 - PAD, FOOT_HIGH), "Beitreten", _join_address, UiKit.GREEN, 54)
@@ -661,10 +684,11 @@ func _build_lobby() -> void:
 	var host := Net.is_host()
 	kit.header("Lobby", "", UiKit.GREEN)
 	kit.label(Rect2(560, 36, SIZE.x - 560 - PAD, 56), "%d von %d Fahrern" % [Net.players.size(), Net.MAX_PLAYERS], 46, UiKit.YELLOW, HORIZONTAL_ALIGNMENT_RIGHT, null, false, 10)
-	kit.label(Rect2(560, 92, SIZE.x - 560 - PAD, 48), "Adresse:  %s" % "   ".join(Net.my_addresses().slice(0, 2)) if host else "Der Host wählt und startet das Rennen", 34, Color.WHITE, HORIZONTAL_ALIGNMENT_RIGHT, null, false, 8)
+	kit.label(Rect2(560, 92, SIZE.x - 560 - PAD, 48), _lobby_address() if host else "Der Host wählt und startet das Rennen", 34, Color.WHITE, HORIZONTAL_ALIGNMENT_RIGHT, null, false, 8)
 
 	# Links: zwölf Startplätze mit Porträt, darunter der eigene Fahrer und das Team.
 	kit.panel(Rect2(PAD, 176, 580, 480))
+	_talk_badges.clear()
 	for i in Net.MAX_PLAYERS:
 		var rect := Rect2(PAD + 20 + i % 4 * 138, 194 + i / 4 * 154, 124, 134)
 		if i >= Net.players.size():
@@ -674,7 +698,9 @@ func _build_lobby() -> void:
 			continue
 		var id := Net.players[i]
 		var color := Race._color(i, Net.team_of_player(id))
-		kit.tile(rect, "fahrer_%d" % Net.character_of(id), "Du" if id == Net.my_id() else Net.player_name(id), [color.lightened(0.15), color.darkened(0.25)], id == Net.my_id(), false, 22)
+		var tile := kit.tile(rect, "fahrer_%d" % Net.character_of(id), "Du" if id == Net.my_id() else Net.player_name(id), [color.lightened(0.15), color.darkened(0.25)], id == Net.my_id(), false, 22)
+		if Net.voice:
+			_voice_tile(id, tile, rect)
 	var half := Net.teams
 	_button(Rect2(PAD, 684, 282 if half else 580, 100), Characters.title(GameSettings.character), show_page.bind(Page.GARAGE), UiKit.PINK, 40, "fahrer_%d" % GameSettings.character)
 	if half:
@@ -720,6 +746,32 @@ func _build_lobby() -> void:
 		_first = entries.size() - 1
 	else:
 		kit.label(Rect2(right.position.x, FOOT, right.size.x, FOOT_HIGH), "Warte auf den Host ...", 46, UiKit.YELLOW, HORIZONTAL_ALIGNMENT_CENTER, null, false, 10)
+
+
+func _lobby_address() -> String:
+	if Web.active():
+		return "Code:  %s" % Net.lobby_code() if Net.lobby_code() != "" else "Lobby wird eröffnet ..."
+	return "Adresse:  %s" % "   ".join(Net.my_addresses().slice(0, 2))
+
+
+## Sprachchat in der Lobby: grüner Punkt, wer spricht. Antippen schaltet einen Mitspieler für einen selbst stumm.
+func _voice_tile(id: int, tile: UiShape, rect: Rect2) -> void:
+	var quiet := Voice.muted.has(id)
+	_talk_badges[id] = kit.badge(Vector2(rect.size.x - 16, 16), 17, "×" if quiet else "♪", UiKit.RED if quiet else UiKit.GREEN, tile)
+	_talk_badges[id].visible = quiet or id in Voice.talking
+	if id != Net.my_id():
+		_add_entry(rect, "%s stummschalten" % Net.player_name(id), func() -> void:
+			Voice.toggle_mute(id)
+			_rebuild(), tile)
+
+
+func _show_talking() -> void:
+	if not is_open or page != Page.LOBBY:
+		return
+	for id in _talk_badges:
+		if is_instance_valid(_talk_badges[id]):
+			_talk_badges[id].visible = Voice.muted.has(id) or id in Voice.talking
+	kit.refresh()
 
 
 func _build_results() -> void:
@@ -906,7 +958,7 @@ func _type_key(key: String) -> void:
 	Net.notice = ""
 	if key == "<":
 		address = address.left(-1)
-	elif address.length() < 15:
+	elif address.length() < (5 if Web.active() else 15) and not (key == "." and Web.active()):
 		address += key
 	_rebuild()
 
@@ -964,7 +1016,8 @@ func _process(delta: float) -> void:
 	var kart := race.kart
 	for hand in [kart.left_hand, kart.right_hand]:
 		hand.visible = hand.get_has_tracking_data()
-	var toggle := kart.left_hand.is_button_pressed("menu_button") \
+	# Im Browser gehört die Menü-Taste dem Browser, dort öffnet der linke Daumenstick das Menü.
+	var toggle := kart.left_hand.is_button_pressed("menu_button") or (Web.in_vr() and Web.stick_pressed(kart.left_hand)) \
 		or (is_open and (kart.left_hand.is_button_pressed("by_button") or kart.right_hand.is_button_pressed("by_button")))
 	if toggle and not _toggle_down:
 		_toggle()
@@ -1003,11 +1056,7 @@ func _point(hand: XRController3D) -> void:
 	var dir := global_basis.inverse() * -aim.global_basis.z
 	var reach := -from.z / dir.z if dir.z < -0.01 else 1.5
 	var hit := from + dir * reach
-	var pixel := Vector2(hit.x / PANEL.x + 0.5, 0.5 - hit.y / PANEL.y) * SIZE
-	var over := -1
-	for i in entries.size():
-		if entries[i].rect.has_point(pixel):
-			over = i
+	var over := _entry_at(hit)
 	if over >= 0 and over != _selected:
 		_selected = over
 		hand.trigger_haptic_pulse("haptic", 0.0, 0.2, 0.03, 0.0)
@@ -1023,6 +1072,32 @@ func _point(hand: XRController3D) -> void:
 	var clicked := trigger and not _trigger_down
 	_trigger_down = trigger
 	if clicked and over >= 0:
+		press(over)
+
+
+## Knopf an dieser Stelle der Tafel, sonst -1
+func _entry_at(hit: Vector3) -> int:
+	var pixel := Vector2(hit.x / PANEL.x + 0.5, 0.5 - hit.y / PANEL.y) * SIZE
+	return entries.rfind_custom(func(entry: Entry) -> bool: return entry.rect.has_point(pixel))
+
+
+## Maus und Finger am Bildschirm
+func _unhandled_input(event: InputEvent) -> void:
+	if not is_open or race == null or get_viewport().use_xr or not (event is InputEventMouseMotion or event is InputEventMouseButton):
+		return
+	var camera := get_viewport().get_camera_3d()
+	var from := to_local(camera.project_ray_origin(event.position))
+	var dir := global_basis.inverse() * camera.project_ray_normal(event.position)
+	if dir.z > -0.01:
+		return
+	var over := _entry_at(from + dir * (-from.z / dir.z))
+	Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND if over >= 0 else Input.CURSOR_ARROW)
+	if over < 0:
+		return
+	if over != _selected:
+		_selected = over
+		_mark()
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		press(over)
 
 

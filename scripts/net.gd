@@ -1,10 +1,12 @@
 extends Node
-## Mehrspieler über Godots eingebautes Netzwerk (ENet, UDP).
+## Mehrspieler über Godots eingebautes Netzwerk (ENet, UDP), im Browser über WebRTC (siehe WebPeer).
 ## Der Host entscheidet über Itemboxen, Treffer, Bots und Platzierung.
 ## Jeder Spieler steuert sein eigenes Kart selbst, damit sich VR ohne Verzögerung anfühlt.
 ## Im Einzelspieler laufen dieselben Aufrufe, nur ohne Mitspieler.
 
 signal changed
+## Nur im Browser: VR-Sitzung begonnen (true) oder beendet
+signal headset_changed(on: bool)
 
 const PORT := 24565
 const FIND_PORT := 24566
@@ -47,7 +49,7 @@ var autostart := false
 var notice := ""
 ## Peer-IDs in Reihenfolge des Beitritts, der Host (1) zuerst.
 var players: Array[int] = [1]
-## Gefundene Lobbys im WLAN: Adresse -> [Spielerzahl, zuletzt gesehen]
+## Gefundene Lobbys: Adresse im WLAN oder im Browser der Code -> [Spielerzahl, zuletzt gesehen]
 var lobbies: Dictionary[String, Array] = {}
 var race: Race
 var race_number := 0
@@ -63,19 +65,29 @@ var _send_wait := 0.0
 var _find_wait := 0.0
 var _finder: PacketPeerUDP
 var _announcer: PacketPeerUDP
+var voice: Voice
+var _told_info := ""
+## Wird gerade nach Lobbys gesucht?
+var searching := false
 
 
 func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS
 	GameSettings.load_file()
 	track_index = maxi(choice, 0)
+	if Web.active():
+		if not Web.has_track(track_index):
+			track_index = 0 # Die erste Strecke liegt im Grundpaket, die gewählte lädt mit dem Start.
+		voice = Voice.new()
+		add_child(voice)
+		Web.setup_vr(self)
 	multiplayer.connected_to_server.connect(func() -> void: _hello.rpc_id(1, VERSION, GameSettings.body, GameSettings.character))
-	multiplayer.connection_failed.connect(func() -> void: leave("Verbindung fehlgeschlagen"))
-	multiplayer.server_disconnected.connect(func() -> void: leave("Verbindung zum Host verloren"))
+	multiplayer.connection_failed.connect(func() -> void: leave(_why("Verbindung fehlgeschlagen")))
+	multiplayer.server_disconnected.connect(func() -> void: leave(_why("Verbindung zum Host verloren")))
 	multiplayer.peer_disconnected.connect(_on_peer_left)
 	# Beim Laden oder bei kurz abgesetzter Brille antwortet ein Gerät einige Sekunden nicht. Das ist noch kein Abbruch.
 	multiplayer.peer_connected.connect(func(id: int) -> void:
-		if multiplayer.is_server() or id == 1:
+		if not Web.active() and (multiplayer.is_server() or id == 1):
 			(multiplayer.multiplayer_peer as ENetMultiplayerPeer).get_peer(id).set_timeout(0, 20000, 30000))
 
 
@@ -174,12 +186,22 @@ func _store_look(id: int, body: int, character: int) -> void:
 
 func host() -> bool:
 	search(false)
+	if Web.active():
+		_open_lobby(WebPeer.create_host(VERSION))
+		return true
 	# Ein paar Plätze mehr, damit Überzählige eine Absage bekommen statt Schweigen.
 	var peer := ENetMultiplayerPeer.new()
 	if peer.create_server(PORT, MAX_PLAYERS + 3) != OK:
 		notice = "Lobby geht nicht auf: Port %d ist belegt" % PORT
 		changed.emit()
 		return false
+	_open_lobby(peer)
+	_announcer = PacketPeerUDP.new()
+	_announcer.set_broadcast_enabled(true)
+	return true
+
+
+func _open_lobby(peer: MultiplayerPeer) -> void:
 	multiplayer.multiplayer_peer = peer
 	active = true
 	in_race = false
@@ -188,22 +210,29 @@ func host() -> bool:
 	_store_look(1, GameSettings.body, GameSettings.character)
 	scores.clear()
 	notice = ""
-	_announcer = PacketPeerUDP.new()
-	_announcer.set_broadcast_enabled(true)
 	changed.emit()
-	return true
 
 
 func join(address: String) -> bool:
 	search(false)
+	if Web.active():
+		if address.length() != 5 or not address.is_valid_int():
+			notice = "Der Code hat fünf Ziffern"
+			changed.emit()
+			return false
+		return _knock(WebPeer.create_guest(address, VERSION))
 	var peer := ENetMultiplayerPeer.new()
 	if not address.is_valid_ip_address() or peer.create_client(address, PORT) != OK:
 		notice = "Ungültige Adresse"
 		changed.emit()
 		return false
+	return _knock(peer)
+
+
+func _knock(peer: MultiplayerPeer) -> bool:
 	multiplayer.multiplayer_peer = peer
 	connecting = true
-	_connect_wait = 8.0
+	_connect_wait = 8.0 if not Web.active() else 15.0
 	notice = "Verbinde ..."
 	changed.emit()
 	return true
@@ -231,6 +260,10 @@ func leave(reason := "") -> void:
 
 func search(on: bool) -> void:
 	lobbies.clear()
+	searching = on
+	if Web.active():
+		Web.js("KartNetz").watch(on, VERSION)
+		return
 	if _finder:
 		_finder.close()
 	_finder = null
@@ -238,6 +271,39 @@ func search(on: bool) -> void:
 		_finder = PacketPeerUDP.new()
 		if _finder.bind(FIND_PORT) != OK:
 			_finder = null
+			searching = false
+
+
+## Grund für einen Abbruch, den im Browser der Server nennt
+func _why(otherwise: String) -> String:
+	var peer := multiplayer.multiplayer_peer as WebPeer
+	return peer.why if peer and peer.why != "" else otherwise
+
+
+## Code der eigenen Lobby im Browser
+func lobby_code() -> String:
+	var peer := multiplayer.multiplayer_peer as WebPeer
+	return peer.code if peer else ""
+
+
+## Nur im Browser: Nachrichten des Servers abholen.
+func hear_server() -> void:
+	var text: Variant = Web.js("KartNetz").takeEvents()
+	if text == null or text == "":
+		return
+	for event: Dictionary in JSON.parse_string(text):
+		if event.t == "lobbies":
+			lobbies.clear()
+			for lobby: Dictionary in event.list:
+				if lobby.open:
+					lobbies[lobby.code] = [int(lobby.count), Time.get_ticks_msec()]
+			changed.emit()
+			continue
+		var peer := multiplayer.multiplayer_peer as WebPeer
+		if peer:
+			peer.hear(event)
+			if event.t == "joined":
+				changed.emit()
 
 
 ## Adressen dieses Geräts, zum Vorlesen für Mitspieler.
@@ -427,6 +493,17 @@ func _reload() -> void:
 		old.menu.show_loading(TrackList.title(track_index))
 		for i in 4:
 			await get_tree().process_frame
+	if Web.active():
+		var show := func(part: float) -> void:
+			if is_instance_valid(old):
+				old.menu.show_progress(part)
+		if not await Web.fetch_track(track_index, show):
+			track_index = TrackList.find(old.track.spec.id) if is_instance_valid(old) else 0
+			autostart = false
+			if active:
+				leave("Die Strecke ließ sich nicht laden")
+			else:
+				notice = "Die Strecke ließ sich nicht laden"
 	get_tree().paused = false
 	get_tree().reload_current_scene.call_deferred()
 
@@ -449,6 +526,10 @@ func _end(number: int, order: PackedInt32Array) -> void:
 func race_loaded(p_race: Race) -> void:
 	race = p_race
 	_loading = false
+	if Web.active() and not active:
+		var invited: String = Web.js("KartSeite").invite()
+		if invited != "":
+			join(invited)
 	if in_race:
 		_loaded.rpc_id(1, race_number)
 
@@ -654,6 +735,9 @@ func _process(delta: float) -> void:
 
 ## Host ruft im WLAN aus, dass es die Lobby gibt, alle anderen hören zu.
 func _find(delta: float) -> void:
+	if Web.active():
+		_find_web()
+		return
 	_find_wait -= delta
 	if _announcer and _find_wait <= 0.0 and not (in_race and race and not race.over):
 		var targets := {"255.255.255.255": true}
@@ -674,3 +758,23 @@ func _find(delta: float) -> void:
 		_find_wait = 1.0
 		if _finder:
 			changed.emit()
+
+
+## Im Browser führt der Server die Liste. Der Host sagt ihm, wie voll es ist, alle laden die gewählte Strecke schon vor.
+func _find_web() -> void:
+	hear_server()
+	if not active or lobby_code() == "":
+		if _told_info != "":
+			Web.js("KartSeite").showCode("")
+		_told_info = ""
+		return
+	var open := players.size() < MAX_PLAYERS and not (in_race and not (race and race.over))
+	var info := "%d %s %d %d" % [players.size(), open, choice, cup]
+	if info == _told_info:
+		return
+	Web.js("KartSeite").showCode(lobby_code() if open else "")
+	_told_info = info
+	if is_host():
+		Web.js("KartNetz").info(players.size(), open)
+	if open and (choice >= 0 or cup >= 0) and not TrackList.is_random_cup(cup):
+		Web.js("KartLader").lookAhead(TrackList.ALL[cup * TrackList.CUP_SIZE if cup >= 0 else choice].id)

@@ -27,6 +27,9 @@ static var mirror := true
 ## Alle Klassen ohne Goldpokale freigeben, siehe SpeedClass
 static var all_classes := false
 static var last_address := ""
+## Sprachchat im Browser: 0 aus, 1 immer an, 2 nur mit gedrückter Taste, und wie laut die anderen sind (0 bis 3). Siehe Voice
+static var voice := 1
+static var voice_volume := 2
 ## Bildrate der Brille. Für 90 reicht der Grafikchip der Quest 3 nicht.
 static var refresh_rate := 72.0
 
@@ -48,6 +51,8 @@ static func load_file() -> void:
 	character = clampi(file.get_value("look", "character", 0), 0, Characters.ALL.size() - 1)
 	vehicle = int(KartModel.is_bike(body))
 	last_address = file.get_value("net", "last_address", "")
+	voice = clampi(file.get_value("net", "voice", 1), 0, 2)
+	voice_volume = clampi(file.get_value("net", "voice_volume", 2), 0, 3)
 	Net.choice = clampi(file.get_value("race", "track", 0), -1, TrackList.ALL.size() - 1)
 	Net.bots = clampi(file.get_value("race", "bots", 7), 0, Net.MAX_PLAYERS - 1)
 	Net.level = clampi(file.get_value("race", "level", 1), 0, 2)
@@ -69,6 +74,8 @@ static func save_file() -> void:
 	file.set_value("look", "body", body)
 	file.set_value("look", "character", character)
 	file.set_value("net", "last_address", last_address)
+	file.set_value("net", "voice", voice)
+	file.set_value("net", "voice_volume", voice_volume)
 	file.set_value("race", "track", Net.choice)
 	file.set_value("race", "bots", Net.bots)
 	file.set_value("race", "level", Net.level)

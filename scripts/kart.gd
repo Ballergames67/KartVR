@@ -169,6 +169,12 @@ func _hit_camera() -> Camera3D:
 	return $XROrigin3D/XRCamera3D if get_viewport().use_xr else $DesktopCamera
 
 
+## Brille auf oder ab, im Browser auch mitten im Spiel.
+func use_camera() -> void:
+	_hit_camera().make_current()
+	_fade.reparent(_hit_camera(), false)
+
+
 func strong_hand() -> XRController3D:
 	return right_hand if GameSettings.strong_hand_right else left_hand
 
@@ -444,7 +450,7 @@ func _update_speed(delta: float) -> void:
 ## Daumenstick drücken: hupen.
 func _watch_horn(delta: float) -> void:
 	_horn_wait -= delta
-	var on := Input.is_physical_key_pressed(KEY_H) or left_hand.is_button_pressed("primary_click") or right_hand.is_button_pressed("primary_click")
+	var on := Input.is_physical_key_pressed(KEY_H) or (Web.stick_pressed(left_hand) and not Web.in_vr()) or Web.stick_pressed(right_hand)
 	if on and not _horn_held and _horn_wait <= 0.0:
 		_horn_wait = 0.45
 		rumble(0.3, 0.1)

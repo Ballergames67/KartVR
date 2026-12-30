@@ -35,6 +35,8 @@ const CUSTOM_BITS := Mesh.ARRAY_FORMAT_CUSTOM_MASK << Mesh.ARRAY_FORMAT_CUSTOM0_
 static var _cache: Dictionary[String, Mesh] = {}
 static var _tinted: Dictionary[String, ArrayMesh] = {}
 static var _packs: Dictionary[String, ModelPack] = {}
+## Jede Packung, die seit dem Start gebraucht wurde. tools/web_pakete.gd schreibt daraus auf, was der Browser je Strecke lädt.
+static var asked: Dictionary[String, bool] = {}
 
 
 ## detail unter 1 liefert die grobe Fassung für die Ferne.
@@ -107,7 +109,8 @@ static func packed(pack_name: String, kind: String) -> ArrayMesh:
 
 static func pack(pack_name: String) -> ModelPack:
 	if not _packs.has(pack_name):
-		_packs[pack_name] = load("res://models/%s.res" % pack_name)
+		asked[pack_name] = true
+		_packs[pack_name] = load(Web.file("models/%s.res" % pack_name))
 	return _packs[pack_name]
 
 

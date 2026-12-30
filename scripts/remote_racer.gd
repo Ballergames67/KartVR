@@ -8,6 +8,7 @@ const SMOOTH := 14.0
 const PATIENCE := 0.35
 
 var is_player := false
+var _label: Label3D
 var _to_position := Vector3.ZERO
 var _to_rotation := Quaternion.IDENTITY
 var _model: Node3D
@@ -38,6 +39,7 @@ func setup_model(color: Color, number: int, p_is_player: bool) -> void:
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.position.y = 2.2
 	add_child(label)
+	_label = label
 
 
 ## Gegenstück zu Racer.make_state().
@@ -104,6 +106,11 @@ func _process(delta: float) -> void:
 		_look.drift(drift_angle, delta)
 	for i in _limbs.size():
 		_limbs[i] = _limbs[i].interpolate_with(_limb_goals[i], weight)
+	if _label and Net.voice:
+		# Wer spricht, dessen Name leuchtet.
+		var talks := id in Voice.talking
+		_label.modulate = Color(0.45, 1, 0.4) if talks else Color.WHITE
+		_label.text = "((  %s  ))" % title if talks else title
 	if not _limbs.is_empty():
 		# Kopf und Hände der ganzen Figur folgen dem echten Spieler.
 		_model.driver.track(_limbs[0], _limbs[1], _limbs[2])

@@ -88,6 +88,7 @@ func _ready() -> void:
 	hazards.build(self, $Scenery)
 	waiting = Net.in_race
 	menu.setup(self)
+	Net.headset_changed.connect(_on_headset)
 	if Net.in_race or Net.autostart:
 		begin()
 	else:
@@ -172,6 +173,14 @@ static func _color(number: int, team: int) -> Color:
 
 func same_team(a: Racer, b: Racer) -> bool:
 	return a.team >= 0 and a.team == b.team
+
+
+## Nur im Browser: „In VR spielen“ geklickt oder die Sitzung beendet.
+func _on_headset(on: bool) -> void:
+	get_viewport().use_xr = on
+	kart.use_camera()
+	if not on:
+		_on_look_away()
 
 
 func _start_xr() -> void:

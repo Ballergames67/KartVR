@@ -129,7 +129,7 @@ func update_lift(delta: float, wanted: bool) -> void:
 		pull /= count
 		goal = signf(pull) * clampf((absf(pull) - PULL_DEAD) / (PULL_WAY - PULL_DEAD), 0.0, 1.0)
 	for hand: XRController3D in [left_hand, right_hand]:
-		var stick := hand.get_vector2("primary").y
+		var stick := Web.stick(hand).y
 		if absf(stick) > 0.25:
 			goal = stick
 	lift = lerpf(lift, goal, 1.0 - exp(-delta / 0.07))

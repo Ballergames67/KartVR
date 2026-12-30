@@ -30,7 +30,7 @@ func play(song: String) -> void:
 	_song = song
 	_player.pitch_scale = 1.0
 	_player.stop()
-	var path := "res://music/%s.res" % song
+	var path := Web.file("music/%s.res" % song)
 	if ResourceLoader.exists(path):
 		_player.stream = load(path)
 
@@ -46,6 +46,8 @@ func hurry(on: bool) -> void:
 func _process(delta: float) -> void:
 	# In der Pause leiser, im Hauptmenü nicht.
 	var duck := 7.0 if get_tree().paused and _song != "menue" else 0.0
+	if Voice.heard:
+		duck += 6.0
 	_player.volume_db = move_toward(_player.volume_db, VOLUMES[GameSettings.music] - duck, 60.0 * delta)
 	_player.pitch_scale = move_toward(_player.pitch_scale, _goal_pitch, 0.12 * delta)
 	var wanted := GameSettings.music > 0 and _player.stream != null
