@@ -48,15 +48,15 @@ void fragment() {
 	float edge2 = edge * edge;
 	float fresnel = edge2 * edge2 * edge;
 	float high = dot(reflect(-VIEW, NORMAL), up);
-	vec3 seen = mix(himmel_boden.rgb, mix(himmel_rand.rgb, himmel_oben.rgb, clamp(high * 1.3, 0.0, 1.0)), smoothstep(-0.12 - grain * 0.5, 0.06 + grain * 0.5, high));
+	vec3 seen = mix(farbe_ein(himmel_boden.rgb), mix(farbe_ein(himmel_rand.rgb), farbe_ein(himmel_oben.rgb), clamp(high * 1.3, 0.0, 1.0)), smoothstep(-0.12 - grain * 0.5, 0.06 + grain * 0.5, high));
 	float mirror = (0.04 + gloss * 0.1 + fresnel * (1.0 - grain * 0.8)) * (1.0 - grain * 0.45) * open_;
 
 	// Streulicht: oben Himmel, unten der Widerschein des Bodens.
 	float lift = dot(NORMAL, up) * 0.5 + 0.5;
 	AO = open_ * mix(0.5, 1.12, lift);
-	ALBEDO = color;
+	ALBEDO = farbe_aus(color);
 	ROUGHNESS = 1.0;
-	EMISSION = COLOR.rgb * shine * 0.95 + seen * mirror * (1.0 - shine) * rim_strength * 2.0 + color * himmel_boden.rgb * (1.0 - lift) * 0.22 * open_;
+	EMISSION = farbe_aus(COLOR.rgb * shine * 0.95 + seen * mirror * (1.0 - shine) * rim_strength * 2.0 + color * farbe_ein(himmel_boden.rgb) * (1.0 - lift) * 0.22 * open_);
 }
 
 void light() {

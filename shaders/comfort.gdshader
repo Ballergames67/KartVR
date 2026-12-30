@@ -3,6 +3,8 @@ shader_type spatial;
 // Alles, was näher ist (Cockpit, Lenkrad, Hände), bleibt sichtbar, die Umgebung am Rand wird ruhig.
 render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
 
+#include "res://shaders/farbe.gdshaderinc"
+
 uniform vec3 color : source_color = vec3(0.05, 0.06, 0.1);
 uniform float inner = 1.0;
 uniform float soft = 0.25;
@@ -32,6 +34,6 @@ void vertex() {
 }
 
 void fragment() {
-	ALBEDO = color;
+	ALBEDO = farbe_aus(farbe_ein(color));
 	ALPHA = cover;
 }

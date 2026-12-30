@@ -176,7 +176,9 @@ func same_team(a: Racer, b: Racer) -> bool:
 
 func _start_xr() -> void:
 	var xr := XRServer.find_interface("OpenXR")
-	if xr and xr.is_initialized():
+	if Web.in_vr():
+		get_viewport().use_xr = true
+	elif xr and xr.is_initialized():
 		# Die Brille gibt den Takt vor, V-Sync würde bremsen.
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 		get_viewport().use_xr = true
@@ -200,10 +202,11 @@ func _on_look_away() -> void:
 
 ## Höchste Bildrate der Brille bis zur Wunschrate, dazu der dauerhaft erlaubte hohe Takt.
 func _set_refresh_rate() -> void:
-	var xr := XRServer.find_interface("OpenXR") as OpenXRInterface
-	xr.set_cpu_level(OpenXRInterface.PERF_SETTINGS_LEVEL_SUSTAINED_LOW)
-	xr.set_gpu_level(OpenXRInterface.PERF_SETTINGS_LEVEL_SUSTAINED_HIGH)
-	var rates := xr.get_available_display_refresh_rates()
+	# Ohne Typangabe: Die Klasse OpenXRInterface fehlt im Browser, das Skript ließe sich dort sonst nicht laden.
+	var xr: Variant = XRServer.find_interface("OpenXR")
+	xr.set_cpu_level(ClassDB.class_get_integer_constant("OpenXRInterface", "PERF_SETTINGS_LEVEL_SUSTAINED_LOW"))
+	xr.set_gpu_level(ClassDB.class_get_integer_constant("OpenXRInterface", "PERF_SETTINGS_LEVEL_SUSTAINED_HIGH"))
+	var rates: Array = xr.get_available_display_refresh_rates()
 	var best := 0.0
 	for rate: float in rates:
 		if rate <= GameSettings.refresh_rate + 0.5:
@@ -213,13 +216,17 @@ func _set_refresh_rate() -> void:
 	print("Bildrate: möglich ", rates, ", gewählt ", best, ", aktuell ", xr.get_display_refresh_rate())
 
 
+func _refresh_rate() -> float:
+	var xr: Variant = XRServer.find_interface("WebXR" if Web.in_vr() else "OpenXR")
+	return xr.get_display_refresh_rate() if xr else 0.0
+
+
 ## Kommt die Brille nicht hinterher, geht zuerst der Rückspiegel aus. Reicht das nicht,
 ## sind gleichmäßige 72 Bilder angenehmer als ruckelnde 90.
 func _watch_frame_rate(delta: float) -> void:
 	if not get_viewport().use_xr or race_time < 3.0 or over:
 		return
-	var xr := XRServer.find_interface("OpenXR") as OpenXRInterface
-	var rate := maxf(xr.get_display_refresh_rate(), 72.0)
+	var rate := maxf(_refresh_rate(), 72.0)
 	var frames := Engine.get_frames_per_second()
 	_frame_sum += frames * delta
 	_frame_time += delta
@@ -236,7 +243,7 @@ func _watch_frame_rate(delta: float) -> void:
 		print("Bildrate zu niedrig, Rückspiegel aus: ", frames)
 		_mirror_off = true
 		kart.show_hud(true)
-	elif rate > 73.0:
+	elif rate > 73.0 and not Web.in_vr():
 		print("Bildrate zu niedrig, wechsle auf 72: ", frames)
 		GameSettings.refresh_rate = 72.0
 		_set_refresh_rate()
@@ -255,7 +262,7 @@ func _note_frame_rate() -> void:
 		return
 	file.seek_end()
 	var line := "%s  %s  Fahrer %d  Takt %d  Schnitt %.1f  Tiefstwert %d  Spiegel %s" % [Time.get_datetime_string_from_system(), track.spec.name, racers.size(),
-		XRServer.find_interface("OpenXR").get_display_refresh_rate(), _frame_sum / _frame_time, _frame_low, "aus" if _mirror_off or not GameSettings.mirror else "an"]
+		_refresh_rate(), _frame_sum / _frame_time, _frame_low, "aus" if _mirror_off or not GameSettings.mirror else "an"]
 	file.store_line(line)
 	print("Bildrate: ", line)
 

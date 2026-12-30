@@ -14,3 +14,4 @@ export_credentials.cfg
 
 # Notenbilder und Hörproben, jederzeit neu erzeugbar
 /music/bilder/
+/web/node_modules/

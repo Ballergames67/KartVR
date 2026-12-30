@@ -11,7 +11,7 @@ varying float grain;
 vec3 himmel(vec3 view, vec3 normal, vec3 up, float rough) {
 	float edge = 1.0 - clamp(dot(normal, view), 0.0, 1.0);
 	float high = dot(reflect(-view, normal), up);
-	vec3 seen = mix(himmel_boden.rgb, mix(himmel_rand.rgb, himmel_oben.rgb, clamp(high * 1.3, 0.0, 1.0)), smoothstep(-0.12 - rough * 0.4, 0.06 + rough * 0.4, high));
+	vec3 seen = mix(farbe_ein(himmel_boden.rgb), mix(farbe_ein(himmel_rand.rgb), farbe_ein(himmel_oben.rgb), clamp(high * 1.3, 0.0, 1.0)), smoothstep(-0.12 - rough * 0.4, 0.06 + rough * 0.4, high));
 	float edge2 = edge * edge;
 	return seen * (0.04 + edge2 * edge2 * (1.0 - rough)) * (1.0 - rough * 0.6);
 }

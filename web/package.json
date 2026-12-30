@@ -1,0 +1,11 @@
+{
+  "name": "kartvr-web",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Liefert KartVR im Browser aus und bringt Mitspieler zusammen",
+  "type": "module",
+  "main": "server.js",
+  "scripts": { "start": "node server.js", "test": "node --test test/" },
+  "engines": { "node": ">=18" },
+  "dependencies": { "ws": "^8.18.0" }
+}

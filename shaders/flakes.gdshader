@@ -2,6 +2,8 @@ shader_type spatial;
 // Schneeflocken, Funken, Glühwürmchen: wandern komplett auf der Grafikkarte rund um die Kamera.
 render_mode unshaded, cull_disabled;
 
+#include "res://shaders/farbe.gdshaderinc"
+
 uniform vec3 drift = vec3(0.4, -1.5, 0.2);
 uniform vec3 area = vec3(40.0, 18.0, 40.0);
 uniform float size = 0.05;
@@ -21,5 +23,5 @@ void vertex() {
 }
 
 void fragment() {
-	ALBEDO = tint.rgb;
+	ALBEDO = farbe_aus(farbe_ein(tint.rgb));
 }

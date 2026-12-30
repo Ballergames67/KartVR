@@ -77,8 +77,8 @@ void fragment() {
 		AO = 1.0 - UV.y * 0.8;
 		// Eigener Nebel, dünner als der der Strecke, sonst verschwinden die Berge darin.
 		float mist = 1.0 - exp(-nebel_dichte * weit) * (1.0 - fern.x);
-		ALBEDO = color * (1.0 - mist) * (1.0 - glow);
-		EMISSION = nebel.rgb * mist + COLOR.rgb * (0.75 + 0.35 * stone.b) * glow * (1.0 - mist);
+		ALBEDO = farbe_aus(color * (1.0 - mist) * (1.0 - glow));
+		EMISSION = farbe_aus(farbe_ein(nebel.rgb) * mist + COLOR.rgb * (0.75 + 0.35 * stone.b) * glow * (1.0 - mist));
 		ROUGHNESS = 1.0;
 	} else {
 		float aa = max(max(fwidth(p.x), fwidth(p.y)) + 0.0001, road_blur);
@@ -103,7 +103,7 @@ void fragment() {
 			color = mix(color, color * vec3(0.6, 0.8, 0.62), smoothstep(0.5, 0.64, big) * 0.5);
 			vec2 d = floor(p * 0.9);
 			float bloom = 1.0 - smoothstep(0.07, 0.11, length(fract(p * 0.9) - 0.5 - (vec2(hash(d), hash(d + 4.0)) - 0.5) * 0.6));
-			color = mix(color, accent, bloom * step(0.9, hash(d + 8.0)) * (1.0 - smoothstep(0.05, 0.2, aa)));
+			color = mix(color, farbe_ein(accent), bloom * step(0.9, hash(d + 8.0)) * (1.0 - smoothstep(0.05, 0.2, aa)));
 		} else if (style == 1) { // Windrippeln
 			float w = sin(p.x * 1.1 + p.y * 2.3 + soft(p * 0.25) * 7.0);
 			color *= 1.0 + 0.09 * w * mid;
@@ -117,14 +117,14 @@ void fragment() {
 			float crack = 1.0 - smoothstep(0.015, 0.05 + aa * 0.12, min(near_int(q.x + q.y * 0.3), near_int(q.y - q.x * 0.4)));
 			color *= 1.0 + (hash(floor(q)) - 0.5) * 0.16;
 			float hot = smoothstep(0.5, 0.75, soft(p * 0.035 + 2.0));
-			color = mix(color, mix(color * 0.55, accent, hot), crack * mid);
+			color = mix(color, mix(color * 0.55, farbe_ein(accent), hot), crack * mid);
 			light = crack * hot * mid * (0.7 + 0.3 * sin(TIME * 1.5 + p.x * 0.2));
 		} else if (style == 4) { // tanzendes Lichtnetz
 			vec2 q = p * 0.45;
 			float t = TIME * 0.5;
 			float net = abs(sin(q.x + sin(q.y * 1.3 + t) * 1.2) + sin(q.y * 1.1 - t * 0.8 + sin(q.x * 1.2 + t * 0.6) * 1.3));
 			float line = pow(1.0 - clamp(net * 0.75, 0.0, 1.0), 4.0);
-			color = mix(color, accent, line * 0.45 * mid);
+			color = mix(color, farbe_ein(accent), line * 0.45 * mid);
 			color *= 1.0 + 0.06 * sin(p.x * 2.2 + soft(p * 0.4) * 5.0) * near;
 		} else if (style == 5) { // Krater
 			vec2 c = floor(p / 13.0);
@@ -132,7 +132,7 @@ void fragment() {
 			float d = length(fract(p / 13.0) * 13.0 - 6.5 - (vec2(hash(c), hash(c + 5.0)) - 0.5) * 5.0);
 			float there = step(0.45, hash(c + 9.0));
 			color *= 1.0 - 0.3 * (1.0 - smoothstep(size * 0.75, size, d)) * there;
-			color = mix(color, accent, (1.0 - smoothstep(0.0, 0.45, abs(d - size))) * there * 0.6);
+			color = mix(color, farbe_ein(accent), (1.0 - smoothstep(0.0, 0.45, abs(d - size))) * there * 0.6);
 			color *= 1.0 + (soft(p * 1.8) - 0.5) * 0.16 * mid;
 		} else if (style == 6) { // Dielenboden
 			vec2 q = p / vec2(5.0, 34.0);
@@ -145,7 +145,7 @@ void fragment() {
 			color *= 1.0 - 0.55 * (1.0 - smoothstep(0.05, 0.12 + aa, gap)) * mid;
 		} else if (style == 7) { // Karodecke
 			vec2 c = step(0.5, fract(p / 18.0));
-			color = mix(color, accent, (c.x + c.y) * 0.5);
+			color = mix(color, farbe_ein(accent), (c.x + c.y) * 0.5);
 			color *= 1.0 + 0.07 * (step(0.5, fract((p.x + p.y) * 1.2)) - 0.5) * near;
 		} else if (style == 8) { // Laubteppich
 			float h = soft(p * 1.9) * 0.65 + fine.b * 0.5;
@@ -161,7 +161,7 @@ void fragment() {
 			color *= 1.0 - 0.18 * smoothstep(0.62, 0.8, soft(p * 0.3 + 11.0)) * mid;
 		} else if (style == 10) { // Moospolster
 			float n = soft(p * 0.8) * 0.6 + soft(p * 2.7) * 0.4;
-			color = mix(color, mix(color, accent, 0.55), smoothstep(0.25, 0.85, n * 0.7 + big * 0.3) * 0.38 * mid);
+			color = mix(color, mix(color, farbe_ein(accent), 0.55), smoothstep(0.25, 0.85, n * 0.7 + big * 0.3) * 0.38 * mid);
 		}
 		vec3 high = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
 		vec3 right = normalize((VIEW_MATRIX * vec4(1.0, 0.0, 0.0, 0.0)).xyz);
@@ -182,7 +182,7 @@ void fragment() {
 			vec2 face = (split.rg * 2.0 - 1.0) * (baenke ? 0.8 : 0.42) + (baenke ? vec2(0.0, beds.r * 2.0 - 1.0) : beds.rg * 2.0 - 1.0) * lage;
 			float ledge = smoothstep(0.25, 0.7, face.y) * smoothstep(0.3, 0.62, up.y);
 			steep *= 1.0 - ledge * 0.6;
-			vec3 stone = rock * (1.0 - lage * 0.85 + beds.b * (baenke ? 0.8 : 1.05) * lage) * (baenke ? 0.35 + split.b * 1.05 : 0.55 + split.b * 0.75) * (0.7 + 0.6 * big) * (0.55 + 0.7 * COLOR.a);
+			vec3 stone = farbe_ein(rock) * (1.0 - lage * 0.85 + beds.b * (baenke ? 0.8 : 1.05) * lage) * (baenke ? 0.35 + split.b * 1.05 : 0.55 + split.b * 0.75) * (0.7 + 0.6 * big) * (0.55 + 0.7 * COLOR.a);
 			color = mix(color, stone, steep);
 			vec3 side = normalize(cross(high, NORMAL) + vec3(0.0001));
 			bend = mix(bend, side * face.x + high * face.y, steep);
@@ -193,8 +193,8 @@ void fragment() {
 		AO = 0.55 + 0.45 * fine.b;
 		color = pigment(color);
 		color += himmel(VIEW, NORMAL, high, grain) * 0.6;
-		ALBEDO = color;
-		EMISSION = accent * light;
+		ALBEDO = farbe_aus(color);
+		EMISSION = farbe_aus(farbe_ein(accent) * light);
 		ROUGHNESS = 1.0;
 	}
 }

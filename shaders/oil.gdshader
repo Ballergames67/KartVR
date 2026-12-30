@@ -2,6 +2,8 @@ shader_type spatial;
 // Öllache: fast schwarz und nass. Spiegelt den Himmel, zeigt einen Glanzpunkt der Sonne und schillert an den Rändern wie ein dünner Film.
 render_mode unshaded, depth_draw_never, shadows_disabled;
 
+#include "res://shaders/farbe.gdshaderinc"
+
 global uniform vec4 himmel_oben : source_color;
 global uniform vec4 himmel_rand : source_color;
 global uniform vec3 sonne;
@@ -23,10 +25,10 @@ void fragment() {
 	float look = clamp(dot(up, view), 0.0, 1.0);
 	float skin = 1.0 - look;
 	float mirror = 0.035 + 0.2 * skin * skin * skin;
-	vec3 sky = mix(himmel_rand.rgb, himmel_oben.rgb, clamp(bounce.y * 1.3, 0.0, 1.0));
+	vec3 sky = mix(farbe_ein(himmel_rand.rgb), farbe_ein(himmel_oben.rgb), clamp(bounce.y * 1.3, 0.0, 1.0));
 	float band = flow.x + flow.y + edge * 3.5;
 	vec3 film = 0.5 + 0.5 * cos(vec3(0.0, 2.1, 4.2) + band * 1.7 + look * 8.0);
 	float glint = pow(clamp(dot(bounce, normalize(sonne)), 0.0, 1.0), 90.0);
-	ALBEDO = vec3(0.007, 0.006, 0.012) + sky * mirror + film * film * (0.02 + 0.09 * smoothstep(0.35, 0.9, edge)) * (0.35 + 0.65 * look) + vec3(1.0, 0.93, 0.8) * glint * 0.9;
+	ALBEDO = farbe_aus(vec3(0.007, 0.006, 0.012) + sky * mirror + film * film * (0.02 + 0.09 * smoothstep(0.35, 0.9, edge)) * (0.35 + 0.65 * look) + vec3(1.0, 0.93, 0.8) * glint * 0.9);
 	ALPHA = 0.95 * (1.0 - smoothstep(0.88, 1.0, edge));
 }

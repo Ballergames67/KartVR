@@ -53,6 +53,12 @@ float route(float z) {
 void vertex() {
 	LOOK_START
 	int kind = int(CUSTOM0.w + 0.5);
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	// Hat ein Modell keine Angaben zur Bewegung, liefert OpenGL hier (0, 0, 0, 1) statt lauter Nullen.
+	if (CUSTOM0 == vec4(0.0, 0.0, 0.0, 1.0) && CUSTOM1 == vec4(0.0, 0.0, 0.0, 1.0)) {
+		kind = 0;
+	}
+#endif
 	if (kind > 0) {
 		vec3 pivot = CUSTOM0.xyz;
 		float amp = CUSTOM1.y;

@@ -2,6 +2,8 @@ shader_type spatial;
 // Liegt über dem ganzen Fahrzeug: Der Regenbogen wandert von unten nach oben, dazu laufen helle Glanzstreifen und einzelne Glitzerpunkte.
 render_mode unshaded, blend_mix, depth_draw_never, shadows_disabled;
 
+#include "res://shaders/farbe.gdshaderinc"
+
 varying vec3 at;
 
 void vertex() {
@@ -21,6 +23,6 @@ void fragment() {
 	vec3 off = fract(at * 9.0) - 0.5;
 	float glint = step(0.8, own) * smoothstep(0.3, 0.05, length(off)) * pow(0.5 + 0.5 * sin(TIME * 7.0 + own * 90.0), 6.0);
 	float light = min(gloss * 0.45 + glint + edge * edge * 0.3, 1.0);
-	ALBEDO = mix(color, vec3(1.0), light);
+	ALBEDO = farbe_aus(mix(color, vec3(1.0), light));
 	ALPHA = min(0.5 + 0.3 * edge + 0.35 * light, 0.92);
 }

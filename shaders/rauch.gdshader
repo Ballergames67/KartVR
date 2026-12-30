@@ -3,6 +3,8 @@ shader_type spatial;
 // COLOR = Farbe, COLOR.a = Rest der Lebenszeit 1 bis 0 (setzt scripts/bits.gd).
 render_mode unshaded, shadows_disabled;
 
+#include "res://shaders/farbe.gdshaderinc"
+
 global uniform sampler2D noise_map : repeat_enable, filter_linear_mipmap;
 global uniform vec3 sonne;
 varying vec3 spot;
@@ -32,5 +34,5 @@ void fragment() {
 		discard;
 	}
 	float lit = clamp(dot(facing, normalize(sonne)) * 0.5 + 0.5, 0.0, 1.0);
-	ALBEDO = COLOR.rgb * (0.5 + 0.55 * lit) * (0.65 + 0.7 * grain) + edge * edge * 0.06;
+	ALBEDO = farbe_aus(COLOR.rgb * (0.5 + 0.55 * lit) * (0.65 + 0.7 * grain) + edge * edge * 0.06);
 }

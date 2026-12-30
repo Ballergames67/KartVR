@@ -4,6 +4,8 @@ shader_type spatial;
 // CUSTOM0 = Richtung des Ballens + Halbmesser, CUSTOM1 = Verzögerung, Aufstieg, Eigenart, Rauchanteil.
 render_mode unshaded, shadows_disabled, fog_disabled;
 
+#include "res://shaders/farbe.gdshaderinc"
+
 global uniform sampler2D noise_map : repeat_enable, filter_linear_mipmap;
 global uniform vec3 sonne;
 instance uniform float alter = 0.0;
@@ -55,5 +57,5 @@ void fragment() {
 	vec3 fire = mix(vec3(0.42, 0.035, 0.005), vec3(1.0, 0.24, 0.015), smoothstep(0.1, 0.42, hot));
 	fire = mix(fire, vec3(1.0, 0.6, 0.1), smoothstep(0.42, 0.8, hot));
 	fire = mix(fire, vec3(1.0, 0.92, 0.62), smoothstep(0.8, 1.2, hot));
-	ALBEDO = mix(smoke, fire, smoothstep(-0.05, 0.16, hot));
+	ALBEDO = farbe_aus(mix(smoke, fire, smoothstep(-0.05, 0.16, hot)));
 }

@@ -2,6 +2,8 @@ shader_type spatial;
 // Hochhäuser: Fenster entstehen aus der Weltposition, ganz ohne zusätzliche Dreiecke.
 render_mode diffuse_lambert_wrap, specular_disabled;
 
+#include "res://shaders/farbe.gdshaderinc"
+
 varying vec3 world;
 varying vec3 face;
 
@@ -21,7 +23,7 @@ void fragment() {
 	float lit = step(0.45, seed) * step(abs(face.y), 0.5);
 	float far = smoothstep(0.35, 0.9, aa);
 	vec3 glow = mix(vec3(1.0, 0.72, 0.3), vec3(0.25, 0.8, 1.0), step(0.78, seed));
-	ALBEDO = COLOR.rgb;
-	EMISSION = mix(glow * pane * lit, vec3(0.3, 0.27, 0.25) * step(abs(face.y), 0.5), far) * 0.9;
+	ALBEDO = farbe_aus(COLOR.rgb);
+	EMISSION = farbe_aus(mix(glow * pane * lit, vec3(0.3, 0.27, 0.25) * step(abs(face.y), 0.5), far) * 0.9);
 	ROUGHNESS = 1.0;
 }
