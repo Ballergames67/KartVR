@@ -34,7 +34,17 @@ npm start --prefix web
 
 Danach läuft es auf `http://localhost:8080`. Zum Bauen braucht es Godot 4.7.2 mit den Web-Exportvorlagen und Node ab 20. Heißt das Programm nicht `godot`, zeigt die Umgebungsvariable `GODOT` darauf.
 
-**Ins Netz stellen:** Der Server (`web/server.js`) muss mit laufen, reiner Dateispeicher wie GitHub Pages reicht nicht. Mikrofon und Spiel verlangen `https`. Mit dem `Dockerfile` geht es bei jedem Anbieter, der Container startet und WebSockets durchlässt, für render.com liegt `render.yaml` bei. Nur mal eben mit Freunden: `cloudflared tunnel --url http://localhost:8080` gibt dem eigenen Rechner eine https-Adresse.
+**Ins Netz stellen:** Der Server (`web/server.js`) muss mit laufen, reiner Dateispeicher wie GitHub Pages reicht nicht. Mikrofon und Spiel verlangen `https`.
+
+[![Auf Render starten](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Ballergames67/KartVR/tree/claude/web-port)
+
+1. Auf den Knopf klicken und bei Render anmelden, zum Beispiel mit GitHub.
+2. Einen Namen eingeben und bestätigen. Der erste Bau dauert einige Minuten.
+3. Oben auf der Seite des Dienstes steht danach die Adresse, `https://kartvr-….onrender.com`. Die bekommen alle Mitspieler.
+
+Kostenlos gibt es dort 5 GB Datenverkehr im Monat. Das reicht für etwa 40 erste Aufrufe, danach kommt das meiste aus dem Zwischenspeicher des Browsers. Sind sie verbraucht und ist keine Zahlungsart hinterlegt, ruht der Dienst bis zum nächsten Monat. Nach 15 Minuten ohne Besuch schläft er ein, der nächste Aufruf dauert dann etwa eine Minute.
+
+Das `Dockerfile` läuft auch bei jedem anderen Anbieter, der Container startet und WebSockets durchlässt. Nur mal eben mit Freunden: `cloudflared tunnel --url http://localhost:8080` gibt dem eigenen Rechner eine https-Adresse, ohne Anmeldung und ohne Datengrenze von Render.
 
 **Zusammen fahren:** „Koop“, dann „Lobby eröffnen“. Die anderen sehen die Lobby in der Liste, tippen den fünfstelligen Code ein oder öffnen den Link von „Einladung kopieren“. Browser und Brillen-App können nicht zusammen fahren, weil Browser kein UDP dürfen.
 
