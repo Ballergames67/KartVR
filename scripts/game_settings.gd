@@ -24,6 +24,8 @@ static var body := 0
 static var character := 0
 ## Rückspiegel in der Mitte (Außenspiegel bleiben immer)
 static var mirror := true
+## Alle Klassen ohne Goldpokale freigeben, siehe SpeedClass
+static var all_classes := false
 static var last_address := ""
 ## Bildrate der Brille. Für 90 reicht der Grafikchip der Quest 3 nicht.
 static var refresh_rate := 72.0
@@ -40,6 +42,7 @@ static func load_file() -> void:
 	aim_help = file.get_value("vr", "aim_help", true)
 	sound = file.get_value("vr", "sound", true)
 	mirror = file.get_value("vr", "mirror", true)
+	all_classes = file.get_value("race", "all_classes", false)
 	music = clampi(file.get_value("vr", "music", 2), 0, 3)
 	body = clampi(file.get_value("look", "body", 0), 0, KartModel.body_count() - 1)
 	character = clampi(file.get_value("look", "character", 0), 0, Characters.ALL.size() - 1)
@@ -49,6 +52,7 @@ static func load_file() -> void:
 	Net.bots = clampi(file.get_value("race", "bots", 7), 0, Net.MAX_PLAYERS - 1)
 	Net.level = clampi(file.get_value("race", "level", 1), 0, 2)
 	Net.laps = clampi(file.get_value("race", "laps", 3), 1, 5)
+	Net.engine = SpeedClass.allowed(file.get_value("race", "engine", SpeedClass.STANDARD))
 
 
 static func save_file() -> void:
@@ -69,4 +73,6 @@ static func save_file() -> void:
 	file.set_value("race", "bots", Net.bots)
 	file.set_value("race", "level", Net.level)
 	file.set_value("race", "laps", Net.laps)
+	file.set_value("race", "engine", Net.engine)
+	file.set_value("race", "all_classes", all_classes)
 	file.save(PATH)

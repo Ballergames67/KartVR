@@ -5,7 +5,10 @@ class_name Autopilot
 ## Gierwinkel zum Zielpunkt
 static func aim(kart: Kart) -> float:
 	var reach := clampf(absf(kart.speed) * 0.45, 7.0, 18.0)
-	var goal: Vector3 = kart.race.track.frame_at(kart.distance + reach) * Vector3(lane(kart, reach), 0, 0)
+	# Der gerade Weg zum Zielpunkt schneidet Kurven an, in schnellen Klassen stärker. Das Mehr kommt nach außen dazu.
+	var usual := reach / maxf(SpeedClass.pace(), 1.0)
+	var out := kart.race.track.bend_at(kart.distance + reach) * (reach * reach - usual * usual) / 2.0
+	var goal: Vector3 = kart.race.track.frame_at(kart.distance + reach) * Vector3(lane(kart, reach) + out, 0, 0)
 	var way := goal - kart.global_position
 	return atan2(-way.x, -way.z)
 

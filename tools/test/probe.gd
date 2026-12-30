@@ -28,6 +28,7 @@ func _one(id: String) -> void:
 	Net.track_index = TrackList.find(id)
 	Net.bots = int(args.get("bots", "7"))
 	Net.level = 2
+	Net.engine = int(args.get("klasse", "1"))
 	Net.laps = 3
 	Net.autostart = true
 	var t0 := Time.get_ticks_msec()

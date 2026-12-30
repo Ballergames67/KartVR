@@ -62,11 +62,19 @@ const GRIP := 60.0
 const ICE_GRIP := 0.8
 const START_KICK := 1.2
 const OIL_GRIP := 1.6
+## Mit Schub greifen die Reifen in Kurven stärker, sonst trüge einen das höhere Tempo aus jeder Wendel.
+const KICK_HOLD := 1.35
+const TURBO_HOLD := 1.6
+## So viel vom Turbotempo bleibt, wenn das Heck weit steht. Sonst wäre eine Wendel nach einem Turbofeld nicht zu driften.
+const TURBO_DRIFT := 0.85
 
 var drift := Drift.new()
 var danger: DangerWatch
 var _drift_level := 0
+var _drift_warn := 0.0
 var _grip := GRIP
+## Wie viel enger die Kurven durch Schub gerade gehen, klingt nach dem Schub kurz nach
+var _hold := 1.0
 var _skid: AudioStreamPlayer
 ## Fahrtwind, wird mit dem Tempo und im Windschatten lauter
 var _air: AudioStreamPlayer
@@ -402,26 +410,32 @@ func _update_speed(delta: float) -> void:
 		brake = 0.0
 
 	_gas = gas
+	_hold = move_toward(_hold, TURBO_HOLD if boost_left > 0.0 else KICK_HOLD if kick_left > 0.0 or rainbow_left > 0.0 else 1.0, 1.5 * delta)
 	if spin_left > 0.0:
 		# Eis nimmt kaum Tempo weg, der Schlag nur etwas, alles andere bremst bis zum Stand.
 		speed = move_toward(speed, 10.0 if hit_type == Items.GLOVE and speed > 10.0 else 0.0, (3.0 if hit_type == Items.FROST else 24.0) * delta)
 	elif rocket_left > 0.0 and is_piloted():
-		speed = move_toward(speed, minf(rocket_pace(), Autopilot.top_speed(self, _turn_limit())), 30.0 * delta)
-	elif boost_left > 0.0:
-		var rush := boost_speed * minf(pace_factor(), 1.0)
+		speed = move_toward(speed, minf(rocket_pace(), Autopilot.top_speed(self, _turn_limit())), pull(ROCKET_PULL, speed, rocket_pace()) * delta)
+	elif boost_left > 0.0 and (brake < 0.3 or is_piloted()): # Bremsen geht vor, sonst trüge ein Turbofeld einen in die nächste Kurve.
+		var rush := SpeedClass.boosted(boost_speed) * minf(pace_factor(), 1.0)
+		if drift.side != 0:
+			# Die ruhigste Komfortstufe dreht langsamer, dort muss es noch etwas gemächlicher sein.
+			var held := minf(rush * TURBO_DRIFT, _turn_limit() * 24.0)
+			rush = lerpf(rush, held, smoothstep(0.25, 0.5, absf(drift.angle)))
 		if is_piloted(): # Auch mit Schub bleibt das GPS in der Kurve auf der Straße.
 			rush = minf(rush, Autopilot.top_speed(self, _turn_limit()))
-		speed = move_toward(speed, rush, 22.0 * delta)
+		speed = move_toward(speed, rush, pull(TURBO_PULL, speed, rush) * delta)
 	elif gps_left > 0.0 and is_piloted():
-		speed = move_toward(speed, minf(_top(), Autopilot.top_speed(self, _turn_limit())), 14.0 * delta)
+		speed = move_toward(speed, minf(_top(), Autopilot.top_speed(self, _turn_limit())), pull(GPS_PULL, speed, _top()) * delta)
 	elif brake > 0.05:
-		speed = move_toward(speed, -reverse_speed * (brake if speed <= 0.0 else 1.0), (braking if speed > 0.0 else _specs.acceleration) * delta)
+		speed = move_toward(speed, -reverse_speed * (brake if speed <= 0.0 else 1.0), (braking * SpeedClass.pace() if speed > 0.0 else _specs.acceleration) * delta)
 	elif kick_left > 0.0 and not (cut and cut.kind == Cut.MUD):
-		speed = move_toward(speed, KICK_SPEED * minf(pace_factor(), 1.0), 16.0 * delta)
+		var goal := SpeedClass.boosted(KICK_SPEED) * minf(pace_factor(), 1.0)
+		speed = move_toward(speed, goal, pull(KICK_PULL, speed, goal) * delta)
 	else:
 		var top := _top()
 		var target := top * gas if gas > 0.05 else 0.0
-		var rate: float = _specs.acceleration if target > speed else coasting
+		var rate: float = pull(GAS_PULL * _specs.acceleration * (RAINBOW_PULL if rainbow_left > 0.0 else 1.0), speed, top) if target > speed else coasting
 		if speed > top:
 			rate = 14.0 if not cut else 3.0 if _cut_rush else 34.0
 		speed = move_toward(speed, target, rate * delta)
@@ -486,12 +500,17 @@ func _top() -> float:
 		top = Cut.MUD_SPEED if cut.kind == Cut.MUD else _specs.top
 	if mode != Ride.CAR:
 		top = Ride.TOP[mode] * _specs.top / VEHICLES[0].top
-	return top * pace_factor()
+	return top * SpeedClass.pace() * pace_factor()
 
 
 ## Schnellste Drehung der Sicht, Radiant pro Sekunde
 func _turn_limit() -> float:
 	return deg_to_rad(TURN_LIMIT[GameSettings.comfort])
+
+
+## Schnellste Drehung bei diesem Tempo: langsam begrenzt der Wendekreis, schnell der Halt der Reifen.
+func _turn_at(rolling: float) -> float:
+	return minf(minf(rolling / _specs.radius, _specs.grip * SpeedClass.grip() * _hold / maxf(rolling, 1.0)), _turn_limit())
 
 
 ## Lenken, Driften und Rutschen: dreht das Fahrzeug und legt fest, wohin es rollt.
@@ -505,8 +524,7 @@ func _steer(delta: float) -> void:
 		return
 	# An der Bande mit Gas auch im Stand lenken, sonst steckt man frontal fest.
 	var rolling := maxf(absf(speed), 6.0 * _gas) if _at_wall else absf(speed)
-	var turn := minf(rolling / _specs.radius, _specs.grip / maxf(rolling, 1.0))
-	turn = minf(turn, _turn_limit())
+	var turn := _turn_at(rolling)
 	var steering := steering_wheel.get_steering()
 	var view := DRIFT_VIEW[GameSettings.comfort]
 	var before := drift.angle
@@ -565,6 +583,10 @@ func _show_drift(delta: float) -> void:
 		Sounds.play(self, "ring", -20.0 + level * 2.0)
 		rumble(0.25 + 0.15 * level, 0.08)
 	_drift_level = level
+	_drift_warn -= delta
+	if on and absf(drift.angle) > Drift.WARN and _drift_warn <= 0.0:
+		_drift_warn = 0.1
+		rumble(0.45, 0.04)
 	if on:
 		_look.drift(drift.angle, delta, Drift.COLORS[level])
 
@@ -638,7 +660,7 @@ func _ride_cut(delta: float) -> void:
 		var goal := cut.frame_at(cut_s + 7.0).origin - global_position
 		yaw = rotate_toward(yaw, atan2(-goal.x, -goal.z), _turn_limit() * delta)
 	else:
-		var turn := minf(minf(absf(speed) / _specs.radius, _specs.grip / maxf(absf(speed), 1.0)), _turn_limit())
+		var turn := _turn_at(absf(speed))
 		yaw += steering_wheel.get_steering() * turn * (-1.0 if speed < 0.0 else 1.0) * delta
 	_heading = forward()
 	_at_wall = false
@@ -677,11 +699,10 @@ func _loop(delta: float) -> void:
 	var track := race.track
 	var flat := track.loop_at(distance)
 	var ahead := atan2(-flat.ahead.x, -flat.ahead.z)
-	speed = maxf(speed, LOOP_SPEED)
-	var turn := minf(speed / _specs.radius, _specs.grip / speed)
+	speed = maxf(speed, SpeedClass.boosted(LOOP_SPEED))
 	_stop_drift()
 	if not is_piloted():
-		yaw += steering_wheel.get_steering() * minf(turn, _turn_limit()) * delta
+		yaw += steering_wheel.get_steering() * _turn_at(speed) * delta
 	# Zurück in Fahrtrichtung ziehen, damit niemand quer aus dem Looping kommt.
 	var off := clampf(angle_difference(ahead, yaw), -0.6, 0.6) * exp(-1.2 * delta)
 	yaw = ahead + off

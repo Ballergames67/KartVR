@@ -29,6 +29,7 @@ func put(r, dist: float, lat := 0.0) -> void:
 func _ready() -> void:
 	await get_tree().process_frame
 	GameSettings.sound = false; GameSettings.music = 0
+	Net.engine = int(OS.get_cmdline_user_args()[0]) if not OS.get_cmdline_user_args().is_empty() else 1
 	await fresh()
 	var k = race.kart
 	var b = race.racers.filter(func(r): return r is Rival)
@@ -59,7 +60,7 @@ func _ready() -> void:
 	var top := 0.0; var wide := 0.0
 	for i in 72 * 5:
 		await get_tree().process_frame
-		top = maxf(top, k.speed); wide = maxf(wide, absf(k.lateral))
+		top = maxf(top, k.speed); wide = maxf(wide, absf(k.lateral) if k.rocket_left > 0.0 else 0.0)
 		for r in b: if r.spin_left > 0: hits[r.id] = true
 	print("  Rakete: %.0f m, Spitze %.1f m/s, max. seitlich %.1f, überfahren %d, Platz %d" % [k.distance - from, top, wide, hits.size(), race.place_of(k)])
 	ok(k.distance - from > 110 and wide < race.track.road, "Rakete holt auf und bleibt auf der Straße")
@@ -98,7 +99,7 @@ func _ready() -> void:
 	put(k, 20); Net.hit(k.id, b[0].id, Items.CLOUD); await secs(1.0)
 	ok(absf(k._size - 0.5) < 0.01 and absf(XRServer.world_scale - 0.5) < 0.01, "Spieler halb so groß, world_scale %.2f" % XRServer.world_scale)
 	ok(k.get_node("XROrigin3D").global_basis.get_scale().is_equal_approx(Vector3.ONE), "Brillenursprung unskaliert")
-	ok(k._top() < 11.1, "halbes Tempo %.1f" % k._top()); await secs(5.0); ok(k._size == 1.0 and XRServer.world_scale == 1.0, "wieder normal")
+	ok(k._top() < 11.1 * SpeedClass.pace(), "halbes Tempo %.1f" % k._top()); await secs(5.0); ok(k._size == 1.0 and XRServer.world_scale == 1.0, "wieder normal")
 	# Öl
 	put(k, 20); k.speed = 20.0; Items.use(Items.OIL, k); await secs(1.2)
 	put(b[0], 26, 0); ok(race.is_oily(b[0]), "Öl wirkt auf andere"); ok(not race.is_oily(k), "nicht auf den Nutzer")

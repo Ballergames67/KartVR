@@ -56,6 +56,24 @@ Unter „Fahrer wählen“ stehen Figur und Fahrzeug. Karts sind etwas schneller
 
 In den Einstellungen: Gegen Übelkeit, starke Hand, Lenkgefühl, Werfen mit Schwung oder nur zielen, Zielhilfe, Rückspiegel, Musik, Geräusche, Sitz ausrichten.
 
+## Klassen
+
+Wie in Mario Kart bestimmt die Klasse, wie schnell alle fahren. Die Reifen halten dabei kaum besser, also muss man in den schnellen Klassen vor engen Kurven bremsen oder driften.
+
+| Klasse | Höchsttempo Kart | frei |
+|---|---|---|
+| 50 ccm | 18,7 m/s | immer |
+| 100 ccm | 22 m/s | immer |
+| 150 ccm | 26 m/s | immer |
+| Spiegel | 26 m/s, alle Strecken seitenverkehrt | nach Gold in allen zehn Pokalen mit 150 ccm |
+| 200 ccm | 30,8 m/s | nach Gold in allen zehn Pokalen mit 50, 100 und 150 ccm |
+
+Gewählt wird sie oben auf der Seite mit den Pokalen und Strecken oder in der Zeile „Klasse“. Ein gesperrter Knopf verrät beim Antippen, wie viel Gold noch fehlt. Der Zufalls-Pokal zählt fürs Freispielen nicht. Wer nicht warten will, stellt in den Einstellungen „Klassen“ auf „Alle frei“.
+
+Die Klasse ist unabhängig von der Stufe, die bestimmt, wie klug die Gegner fahren. Medaillen und Bestzeiten zählen je Klasse, ältere gelten als 100 ccm. Im Mehrspieler entscheidet der Host, die Gäste dürfen auch in einer Klasse mitfahren, die sie selbst noch nicht frei haben.
+
+Drift-Schub, Turbo, Regenbogen und Rakete bringen in jeder Klasse gleich viel zusätzlich. Alle Tempoangaben in dieser Datei und in den Skripten gelten für 100 ccm, umgerechnet wird in `scripts/speed_class.gd`. Gespiegelt wird in `scripts/track_list.gd` (`_mirrored`).
+
 ## Gegen Übelkeit
 
 In den Einstellungen steht „Gegen Übelkeit“ mit drei Stufen. Voreingestellt ist Normal.
@@ -95,7 +113,7 @@ Neue Strecke: in `scripts/track_list.gd` einen Eintrag anhängen, das Aussehen s
 
 ## Mehrspieler
 
-Bis zu 12 Fahrer. Freie Plätze füllt der Host mit Computergegnern. Eine Person ist der Host und wählt Spielart, Strecke, Gegner, Stufe und Runden. Fahrzeug und Team wählt jeder selbst.
+Bis zu 12 Fahrer. Freie Plätze füllt der Host mit Computergegnern. Eine Person ist der Host und wählt Spielart, Strecke, Klasse, Gegner, Stufe und Runden. Fahrzeug und Team wählt jeder selbst.
 
 1. Host: Koop → Lobby eröffnen. Die Firewall-Frage von Windows für private Netzwerke erlauben.
 2. Im selben WLAN erscheint die Lobby bei den anderen von selbst. Sonst: Adresse eingeben, die beim Host oben in der Lobby steht.
@@ -111,11 +129,13 @@ Allein testen: in Godot im Menü Debug die Zahl der gestarteten Instanzen auf zw
 
 ## Driften und Windschatten
 
-**Driften:** Ab etwa 36 km/h B oder Y halten und einlenken. Das Heck kommt herum und will von selbst immer weiter: Wer nur einschlägt, überdreht nach gut einer Sekunde und verliert Schwung. Mit leichtem Gegenlenken hält man den Winkel, und der Balken über der Anzeige füllt sich (blau, orange, violett). Loslassen gibt je nach Länge 0,5 bis 1,8 Sekunden Schub. Auf der Geraden lädt der Drift kaum, an der Bande endet er ohne Schub. Die Regeln stehen in `scripts/drift.gd`.
+**Driften:** Ab etwa 36 km/h B oder Y halten und einlenken. Das Heck kommt herum und will von selbst immer weiter: Wer nur einschlägt, überdreht nach gut anderthalb Sekunden und verliert Schwung. Kurz vorher vibrieren die Controller. Mit leichtem Gegenlenken hält man den Winkel, und der Balken über der Anzeige füllt sich (blau, orange, violett). Je weiter das Heck steht, desto enger die Kurve: So lässt sich auch eine ganze Wendel am Stück driften. Loslassen gibt je nach Länge 0,5 bis 1,8 Sekunden Schub. Auf der Geraden lädt der Drift kaum, an der Bande endet er ohne Schub. Die Regeln stehen in `scripts/drift.gd`.
 
 **Windschatten:** 4 Sekunden dicht hinter jemandem fahren (bis 13 Meter dahinter, höchstens 1,3 Meter versetzt) gibt 2 Sekunden lang einen kleinen Schub. Luftstreifen und ein grüner Balken zeigen, wie weit man ist.
 
-Beide Schübe bringen 26 m/s, ein Turbo 31 m/s.
+Beide Schübe bringen 26 m/s, ein Turbo 31 m/s. Mit Schub, Turbo und Regenbogen greifen die Reifen stärker, damit man auch in engen Kurven auf der Straße bleibt, und man kann gleich weiterdriften. Steht das Heck dabei weit, bremst das den Turbo auf gut 26 m/s. Die Bremse wirkt auch während eines Turbos.
+
+**Beschleunigung:** Unten zieht jedes Fahrzeug am stärksten. Aus dem Stand auf 20 m/s braucht ein Kart 1,6 Sekunden, ein Motorrad 1,2, mit Turbo oder Rakete sind es 0,4. Die Werte stehen oben in `scripts/racer.gd` (`TURBO_PULL` und die anderen) und gelten auch für Computergegner.
 
 **Raketenstart:** Wer das Gas erst drückt, wenn im Countdown die 1 steht, schießt los. Zu früh gedrückt gibt es keinen Schub.
 
@@ -125,7 +145,7 @@ Beide Schübe bringen 26 m/s, ein Turbo 31 m/s.
 
 ## Bestzeiten
 
-Das Spiel merkt sich je Strecke die beste Runde und das beste Rennen je Rundenzahl, nur auf der eigenen Brille (`scripts/records.gd`, Datei `rekorde.cfg`). Eine neue Bestzeit steht im Ergebnis, bei mehreren Runden wird sie auch im Rennen gemeldet. Die Uhr läuft ab „LOS!“.
+Das Spiel merkt sich je Strecke und Klasse die beste Runde und das beste Rennen je Rundenzahl, nur auf der eigenen Brille (`scripts/records.gd`, Datei `rekorde.cfg`). Eine neue Bestzeit steht im Ergebnis, bei mehreren Runden wird sie auch im Rennen gemeldet. Die Uhr läuft ab „LOS!“.
 
 ## Items
 
@@ -179,6 +199,7 @@ Dahinter kann ein Name stehen, zum Beispiel `anhoeren vulkanschlund`. Nach Ände
 - `scripts/hud.gd`: Anzeige im Rennen
 - `scripts/sounds.gd`: berechnete Geräusche
 - `scripts/kart.gd`, `rival.gd`, `racer.gd`: Spieler, Gegner, Gemeinsames
+- `scripts/speed_class.gd`: Klassen von 50 bis 200 ccm, Spiegel und was fürs Freispielen nötig ist
 - `scripts/steering_wheel.gd`: greifbares Lenkrad und Motorradlenker mit Glättung, klebende Hände
 - `scripts/comfort_view.gd`: ruhiger Rand gegen Übelkeit
 - `scripts/hit_effect.gd`, `item_victim.gd`, `kart_effects.gd`: Wirkung bei Treffern, Schild, Turbo
@@ -223,7 +244,9 @@ Haben sich nur Skripte, Modelle, Shader oder Klänge geändert, setzt `tools/pac
 
 ### Prüfen am PC
 
-`tools/test/probe.tscn` lädt Strecken und misst Dreiecke, mit `skript=` fahren Helfer mit: `fahrt.gd` (eigene Runde mit GPS), `gefahren.gd` (Rennen der Computergegner), `abkuerzung.gd` (Zeiten auf den Abkürzungen), `form.gd` (Verlauf). Eigene Szenen: `items.tscn` (alle Items), `drift.tscn`, `mp.tscn` (zweimal starten, mit `-- host` und `-- gast`), `galerie.tscn` (Item-Modelle).
+`tools/test/klassen.tscn` prüft, ob alle Strecken genau seitenverkehrt entstehen und ob das Freispielen stimmt, `helix.tscn` das Driften in Wendeln, `gegner.tscn` die Rundenzeiten der Computergegner je Klasse.
+
+`tools/test/probe.tscn` lädt Strecken und misst Dreiecke, mit `skript=` fahren Helfer mit: `fahrt.gd` (eigene Runde mit GPS), `gefahren.gd` (Rennen der Computergegner), `abkuerzung.gd` (Zeiten auf den Abkürzungen), `form.gd` (Verlauf). Eigene Szenen: `items.tscn` (alle Items), `drift.tscn`, `helix.tscn` (Driften und Schub in Wendeln mit ungenau lenkenden Testfahrern, mit `-- tempo` die Beschleunigung), `mp.tscn` (zweimal starten, mit `-- host` und `-- gast`), `galerie.tscn` (Item-Modelle).
 
 ### Modelle neu bauen
 

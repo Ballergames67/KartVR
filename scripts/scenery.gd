@@ -370,6 +370,8 @@ func _to_end(offset: float, list: Array[Vector2]) -> float:
 
 ## Geländehöhe aus der Höhe der nächsten Straße und dem Abstand zu ihr.
 func _shape(x: float, z: float, road_height: float, gap: float, clear: float) -> float:
+	if track.mirrored:
+		x = -x
 	var hills: float = spec.get("hills", 0.0)
 	var bumps := hills * (0.5 + 0.35 * sin(x * 0.043 + sin(z * 0.031) * 1.3) + 0.3 * cos(z * 0.051 + x * 0.017) + 0.15 * sin(x * 0.11 + z * 0.09))
 	var rim: float = spec.get("rim", 0.0) * smoothstep(50.0, 90.0, gap)

@@ -19,7 +19,10 @@ const TIPS: Array[String] = [
 	"Regenbogen und Rakete machen dich unverwundbar",
 	"Wer genau hinsieht, findet auf fast jeder Strecke eine Abkürzung",
 	"Mit einem Turbo kommst du über so manche Lücke",
-	"Die Schutzblase fängt genau einen Treffer ab"]
+	"Die Schutzblase fängt genau einen Treffer ab",
+	"Ab 150 ccm: vor engen Kurven bremsen oder driften",
+	"Auch im Drift darfst du bremsen, dann wird der Bogen enger",
+	"Gold in allen Pokalen schaltet neue Klassen frei"]
 const AUTO_NEXT := 15.0
 ## Untere Knopfreihe
 const FOOT := 822.0
@@ -32,6 +35,8 @@ const MODE_NAMES: Array[String] = ["Einzelrennen", "Teamrennen", "Grand Prix"]
 ## Tiefer liegende Seiten kommen von rechts, der Rückweg von links.
 const DEPTH: Dictionary[Page, int] = {Page.HOME: 0, Page.MODE: 1, Page.MULTI: 1, Page.KEYPAD: 2, Page.TRACKS: 2, Page.SETUP: 3, Page.LOBBY: 3,
 	Page.GARAGE: 5, Page.SETTINGS: 5, Page.RESULTS: 6, Page.LOADING: 7}
+## Farben der Klassen, siehe SpeedClass
+const CLASS_COLORS: Array[Array] = [UiKit.GREEN, UiKit.BLUE, UiKit.ORANGE, UiKit.PURPLE, UiKit.RED]
 ## Platz der 3D-Bühne vor der Tafel, in Pixeln
 const WINDOW := Rect2(1030, 180, 450, 610)
 ## Größe des Logos über dem Rahmen
@@ -66,6 +71,9 @@ var _built_page := Page.HOME
 ## Seite, zu der Garage und Einstellungen zurückführen
 var _from := Page.HOME
 var _shown_cup := 0
+## Warum die angetippte Klasse noch gesperrt ist, und was der letzte Pokal freigeschaltet hat
+var _class_hint := ""
+var _unlocked := ""
 var _next_label: Label
 var _step := 0
 ## Knopf, der beim Öffnen einer Seite gewählt ist
@@ -120,6 +128,7 @@ func open() -> void:
 
 
 func open_results() -> void:
+	_unlocked = ""
 	_auto_left = AUTO_NEXT if Net.is_host() and Net.has_next_race() else 0.0
 	_show(Page.RESULTS)
 
@@ -128,7 +137,7 @@ func show_loading(title: String) -> void:
 	_show(Page.LOADING)
 	var index := TrackList.ALL.find_custom(func(entry: Dictionary) -> bool: return entry.name == title)
 	if index >= 0:
-		kit.picture(Rect2(Vector2.ZERO, SIZE), "strecke_%d" % index, true, null, 34)
+		_photo(kit.picture(Rect2(Vector2.ZERO, SIZE), "strecke_%d" % index, true, null, 34))
 		kit.picture(Rect2(1200, 560, 300, 300), "pokal_%d" % TrackList.cup_of(index))
 	kit.still = true
 	kit.header("Gleich geht's los!", "", UiKit.ORANGE)
@@ -142,7 +151,7 @@ func show_loading(title: String) -> void:
 	band.rim = 7
 	kit.root.add_child(band)
 	kit.label(Rect2(100, 8, 1000, 84), title, 72, UiKit.YELLOW, HORIZONTAL_ALIGNMENT_LEFT, band, true)
-	kit.label(Rect2(102, 88, 1000, 46), TrackList.ALL[index].info if index >= 0 else "wird geladen ...", 34, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, band)
+	kit.label(Rect2(102, 88, 1000, 46), "%s  ·  %s" % [SpeedClass.title(Net.engine), TrackList.ALL[index].info] if index >= 0 else "wird geladen ...", 34, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, band)
 	kit.refresh()
 
 
@@ -179,6 +188,7 @@ func close() -> void:
 func show_page(p_page: Page) -> void:
 	if p_page != page:
 		_selected = -1
+		_class_hint = ""
 	if p_page == Page.MULTI and page != Page.MULTI:
 		Net.search(true)
 	elif page == Page.MULTI and p_page != Page.MULTI:
@@ -260,7 +270,7 @@ func _show_logo(on: bool) -> void:
 func _build_home() -> void:
 	var pause := race.started and not race.over
 	if pause:
-		kit.header("Pause", race.track.spec.name, UiKit.ORANGE)
+		kit.header("Pause", "%s  ·  %s" % [race.track.spec.name, SpeedClass.title(race.engine)], UiKit.ORANGE)
 		_button(Rect2(PAD, 214, 920, 200), "Weiterfahren", close, UiKit.GREEN, 78)
 		_button(Rect2(PAD, 446, 920, 130), "Neu starten", _restart, UiKit.BLUE, 52)
 		_button(Rect2(PAD, 608, 920, 130), "Zum Hauptmenü", Net.quit_race, UiKit.RED, 52)
@@ -314,17 +324,21 @@ func _set_mode(p_mode: Mode) -> void:
 func _build_tracks() -> void:
 	var cup := Net.cup >= 0
 	kit.header("Pokal wählen" if cup else "Strecke wählen", "", UiKit.RED)
+	_class_chips(Rect2(744, 46, SIZE.x - 744 - PAD, 84))
 	var wide := (SIZE.x - PAD * 2 - 10 * 12.0) / 11.0
 	for i in TrackList.CUPS.size():
 		var tile := _tile(Rect2(PAD + i * (wide + 12), 178, wide, 128), "pokal_%d" % i, "", TrackList.CUPS[i].name, _pick_cup.bind(i), UiKit.cup_color(i), i == _shown_cup)
-		var medal: int = Race.Records.medal(i)
+		var medal: int = Race.Records.medal(i, SpeedClass.ALL[Net.engine].id)
 		if cup and medal > 0:
 			kit.badge(Vector2(wide - 20, 22), 21, str(medal), _medal_colors(medal), tile)
 	_first = _shown_cup
 	var info: Dictionary = TrackList.CUPS[_shown_cup]
-	var won: int = Race.Records.medal(_shown_cup) if cup else 0
+	var won: int = Race.Records.medal(_shown_cup, SpeedClass.ALL[Net.engine].id) if cup else 0
 	kit.label(Rect2(PAD, 320, 700, 66), info.name if won == 0 else "%s  ·  %s" % [info.name, ["Gold", "Silber", "Bronze"][won - 1]], 52, UiKit.YELLOW, HORIZONTAL_ALIGNMENT_LEFT, null, true, 12)
-	kit.label(Rect2(780, 326, SIZE.x - 780 - PAD, 58), info.info, 36, Color.WHITE, HORIZONTAL_ALIGNMENT_RIGHT, null, false, 8)
+	if _class_hint != "":
+		kit.label(Rect2(660, 326, SIZE.x - 660 - PAD, 58), _class_hint, 32, UiKit.YELLOW, HORIZONTAL_ALIGNMENT_RIGHT, null, false, 8)
+	else:
+		kit.label(Rect2(780, 326, SIZE.x - 780 - PAD, 58), info.info, 36, Color.WHITE, HORIZONTAL_ALIGNMENT_RIGHT, null, false, 8)
 	var random := TrackList.is_random_cup(_shown_cup)
 	var size := Vector2((SIZE.x - PAD * 2 - 3 * 24.0) / 4.0, 392)
 	for i in TrackList.CUP_SIZE:
@@ -341,7 +355,8 @@ func _build_tracks() -> void:
 			var tile := _tile(rect, "strecke_%d" % track, TrackList.title(track), TrackList.title(track), act, UiKit.cup_color(_shown_cup), not cup and Net.choice == track, true, 34)
 			var plan := UiShape.make(Rect2(size.x - 142, 12, 130, 116), Color(UiKit.INK, 0.72), Color(UiKit.INK, 0.72), 18)
 			tile.add_child(plan)
-			kit.route(Rect2(Vector2.ZERO, plan.size), TrackList.ALL[track].points, plan)
+			kit.route(Rect2(Vector2.ZERO, plan.size), _corners(track), plan)
+			_photo(tile.find_child("Bild", true, false))
 			if cup:
 				kit.badge(Vector2(34, 34), 30, str(i + 1), UiKit.GOLD, tile)
 	_back(Page.LOBBY if Net.active else Page.MODE)
@@ -351,6 +366,45 @@ func _build_tracks() -> void:
 		_button(Rect2(1000, FOOT, SIZE.x - 1000 - PAD, FOOT_HIGH), "Zufällige Strecke", func() -> void:
 			Net.choice = -1
 			show_page(_after_tracks()), UiKit.PURPLE, 44)
+
+
+## Die fünf Klassen nebeneinander. Gesperrte tragen ein Schloss und verraten beim Antippen, was noch fehlt.
+func _class_chips(area: Rect2) -> void:
+	var gap := 10.0
+	var wide := (area.size.x - gap * (SpeedClass.ALL.size() - 1)) / SpeedClass.ALL.size()
+	for i in SpeedClass.ALL.size():
+		var open := SpeedClass.is_open(i)
+		var act := func() -> void:
+			_class_hint = "" if open else SpeedClass.hint(i)
+			if open:
+				Net.engine = i
+				GameSettings.save_file()
+				Net.send_lobby()
+			_rebuild()
+		var chip := _button(Rect2(area.position.x + i * (wide + gap), area.position.y, wide, area.size.y), SpeedClass.title(i), act,
+			CLASS_COLORS[i] if i == Net.engine else UiKit.GREY if open else UiKit.SLATE, 29)
+		if not open:
+			_padlock(chip, Vector2(wide - 14, 8))
+
+
+func _padlock(box: UiShape, at: Vector2) -> void:
+	var bow := Line2D.new()
+	for i in 9:
+		bow.add_point(at + Vector2(-7.0 * cos(PI * i / 8.0), -9.0 * sin(PI * i / 8.0)))
+	bow.width = 5
+	bow.default_color = UiKit.CREAM
+	box.add_child(bow)
+	box.add_child(UiShape.make(Rect2(at - Vector2(12, 1), Vector2(24, 19)), UiKit.GOLD[0], UiKit.GOLD[1], 7))
+
+
+## Fotos der Strecken stehen im Spiegel-Modus seitenverkehrt.
+func _photo(picture: TextureRect) -> void:
+	picture.flip_h = SpeedClass.is_mirrored(Net.engine)
+
+
+## Die Pläne ebenso.
+func _corners(track: int) -> Array:
+	return TrackList.corners(track, SpeedClass.is_mirrored(Net.engine))
 
 
 func _after_tracks() -> Page:
@@ -380,11 +434,12 @@ func _preview(area: Rect2) -> void:
 	var colors := UiKit.cup_color(Net.cup if Net.cup >= 0 else (TrackList.cup_of(Net.choice) if Net.choice >= 0 else 10))
 	if Net.cup < 0 and Net.choice >= 0:
 		var photo := _tile(area, "strecke_%d" % Net.choice, "", TrackList.title(Net.choice), show_page.bind(Page.TRACKS), colors, false, true)
-		var record := Race.Records.best(TrackList.ALL[Net.choice].id)
+		_photo(photo.find_child("Bild", true, false))
+		var record := Race.Records.best(TrackList.ALL[Net.choice].id, "runde", SpeedClass.ALL[Net.engine].id)
 		_caption(photo, TrackList.title(Net.choice), TrackList.ALL[Net.choice].info + ("  ·  Beste Runde %s" % Race.Records.text(record) if record > 0.0 else ""))
 		var plan := UiShape.make(Rect2(area.size.x - 226, 20, 206, 180), Color(UiKit.INK, 0.72), Color(UiKit.INK, 0.72), 24)
 		photo.add_child(plan)
-		kit.route(Rect2(Vector2.ZERO, plan.size), TrackList.ALL[Net.choice].points, plan)
+		kit.route(Rect2(Vector2.ZERO, plan.size), _corners(Net.choice), plan)
 		return
 	if Net.cup < 0:
 		_caption(_tile(area, "zufall", "", "Zufall", show_page.bind(Page.TRACKS), colors), "Zufall", "Lass dich überraschen")
@@ -396,7 +451,9 @@ func _preview(area: Rect2) -> void:
 	var random := TrackList.is_random_cup(Net.cup)
 	for i in TrackList.CUP_SIZE:
 		var place := Rect2(16 + i * 159, 334, 150, 96)
-		kit.picture(place, "zufall" if random else "strecke_%d" % (Net.cup * TrackList.CUP_SIZE + i), not random, box, 0.0 if random else 16.0)
+		var photo := kit.picture(place, "zufall" if random else "strecke_%d" % (Net.cup * TrackList.CUP_SIZE + i), not random, box, 0.0 if random else 16.0)
+		if not random:
+			_photo(photo)
 		kit.badge(place.position + Vector2(20, 18), 19, str(i + 1), UiKit.GOLD, box)
 		kit.label(Rect2(place.position + Vector2(-6, 97), Vector2(162, 32)), "Zufall" if random else TrackList.title(Net.cup * TrackList.CUP_SIZE + i), 19, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, box, false, 6)
 	_caption(box, TrackList.CUPS[Net.cup].name, TrackList.CUPS[Net.cup].info)
@@ -414,6 +471,7 @@ func _track_strip(area: Rect2, can_pick := true) -> void:
 		kit.label(Rect2(20, 0, 330, 60), "Überraschung" if random else TrackList.title(Net.choice), 36, UiKit.INK, HORIZONTAL_ALIGNMENT_LEFT, band)
 		kit.label(Rect2(350, 0, area.size.x - 370, 60), "Lass dich überraschen" if random else TrackList.ALL[Net.choice].info, 27, Color("5a4a80"), HORIZONTAL_ALIGNMENT_RIGHT, band)
 		if not random:
+			_photo(box.find_child("Bild", true, false))
 			_plan(box, Net.choice, Vector2(112, 96))
 	else:
 		var random := TrackList.is_random_cup(Net.cup)
@@ -425,6 +483,8 @@ func _track_strip(area: Rect2, can_pick := true) -> void:
 			var box := _tile(Rect2(area.position + Vector2(i * (wide + gap), 0), Vector2(wide, area.size.y)), "zufall" if random else "strecke_%d" % track, title, title,
 				show_page.bind(Page.TRACKS), UiKit.cup_color(Net.cup), false, not random, 23)
 			kit.badge(Vector2(24, 24), 21, str(i + 1), UiKit.GOLD, box)
+			if not random:
+				_photo(box.find_child("Bild", true, false))
 			if not random and area.size.y > 200:
 				_plan(box, track, Vector2(84, 72))
 	if not can_pick:
@@ -435,7 +495,7 @@ func _track_strip(area: Rect2, can_pick := true) -> void:
 func _plan(box: UiShape, track: int, size: Vector2) -> void:
 	var plan := UiShape.make(Rect2(box.size.x - size.x - 10, 10, size.x, size.y), Color(UiKit.INK, 0.72), Color(UiKit.INK, 0.72), 14)
 	box.add_child(plan)
-	kit.route(Rect2(Vector2.ZERO, plan.size), TrackList.ALL[track].points, plan)
+	kit.route(Rect2(Vector2.ZERO, plan.size), _corners(track), plan)
 
 
 func _caption(box: UiShape, title: String, info: String) -> void:
@@ -465,6 +525,7 @@ func _race_rows(area: Rect2) -> void:
 	else:
 		rows.append(["Gegner", "%d Computer" % Net.bot_count(), func(step: int) -> void:
 			Net.bots = posmod(Net.bot_count() + step, Net.MAX_PLAYERS - Net.players.size() + 1)])
+	rows.append(["Klasse", SpeedClass.title(Net.engine), func(step: int) -> void: Net.engine = SpeedClass.step(Net.engine, step), CLASS_COLORS[Net.engine]])
 	rows.append(["Stufe", Rival.LEVELS[Net.level].name, func(step: int) -> void: Net.level = posmod(Net.level + step, 3), [UiKit.GREEN, UiKit.ORANGE, UiKit.RED][Net.level]])
 	rows.append(["Runden", str(Net.laps), func(step: int) -> void: Net.laps = posmod(Net.laps - 1 + step, 5) + 1])
 	if not Net.active and Net.teams:
@@ -540,6 +601,10 @@ func _build_settings() -> void:
 		["Werfen", "Mit Schwung" if GameSettings.swing_throw else "Nur zielen", func(_step: int) -> void: GameSettings.swing_throw = not GameSettings.swing_throw],
 		["Zielhilfe", "An" if GameSettings.aim_help else "Aus", func(_step: int) -> void: GameSettings.aim_help = not GameSettings.aim_help],
 		["Rückspiegel", "An" if GameSettings.mirror else "Aus", func(_step: int) -> void: GameSettings.mirror = not GameSettings.mirror],
+		["Klassen", "Alle frei" if GameSettings.all_classes else "Mit Gold freispielen", func(_step: int) -> void:
+			GameSettings.all_classes = not GameSettings.all_classes
+			if Net.is_host():
+				Net.engine = SpeedClass.allowed(Net.engine)],
 		["Musik", ["Aus", "Leise", "Normal", "Laut"][GameSettings.music], func(step: int) -> void: GameSettings.music = posmod(GameSettings.music + step, 4)],
 		["Geräusche", "An" if GameSettings.sound else "Aus", func(_step: int) -> void: GameSettings.sound = not GameSettings.sound],
 	]
@@ -624,8 +689,8 @@ func _build_lobby() -> void:
 			_button(Rect2(right.position.x + i * (wide + 20), right.position.y, wide, 78), MODE_NAMES[i], func() -> void:
 				_set_mode(i)
 				Net.send_lobby(), UiKit.ORANGE if mode() == i else UiKit.GREY, 36)
-		_track_strip(Rect2(right.position + Vector2(0, 96), Vector2(right.size.x, 170)))
-		_race_rows(Rect2(right.position + Vector2(0, 286), right.size - Vector2(0, 286)))
+		_track_strip(Rect2(right.position + Vector2(0, 94), Vector2(right.size.x, 140)))
+		_race_rows(Rect2(right.position + Vector2(0, 250), right.size - Vector2(0, 250)))
 	else:
 		# Nur ansehen, der Host wählt.
 		kit.panel(right)
@@ -634,7 +699,7 @@ func _build_lobby() -> void:
 			kit.picture(Rect2(right.position + Vector2(18, 12), Vector2(120, 120)), "pokal_%d" % Net.cup)
 		var inset := 156.0 if Net.cup >= 0 else 28.0
 		kit.label(Rect2(right.position + Vector2(inset, 14), Vector2(right.size.x - inset - 20, 66)), title, 54, UiKit.YELLOW, HORIZONTAL_ALIGNMENT_LEFT, null, true, 12)
-		kit.label(Rect2(right.position + Vector2(inset, 80), Vector2(right.size.x - inset - 20, 48)), "%s  ·  %d Runden  ·  %d Computer%s" % [Rival.LEVELS[Net.level].name, Net.laps, Net.bot_count(), "  ·  Teams" if Net.teams else ""],
+		kit.label(Rect2(right.position + Vector2(inset, 80), Vector2(right.size.x - inset - 20, 48)), "%s  ·  %s  ·  %d Runden  ·  %d Computer%s" % [SpeedClass.title(Net.engine), Rival.LEVELS[Net.level].name, Net.laps, Net.bot_count(), "  ·  Teams" if Net.teams else ""],
 			34, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, null, false, 8)
 		_track_strip(Rect2(right.position + Vector2(20, 150), Vector2(right.size.x - 40, 370 if Net.cup >= 0 else 430)), false)
 		if Net.cup >= 0:
@@ -671,11 +736,17 @@ func _build_results() -> void:
 	var sub := race.track.spec.name as String
 	if cup:
 		title = "Pokal-Endstand" if last else "Zwischenstand"
-		sub = "%s  ·  Rennen %d von %d" % [sub, Net.cup_index + 1, Net.cup_tracks.size()]
+		sub = "%s  ·  %s  ·  Rennen %d von %d" % [sub, SpeedClass.title(race.engine), Net.cup_index + 1, Net.cup_tracks.size()]
 	if last and not race.teams:
-		Race.Records.add_medal(Net.cup_started, ids.find(race.kart.id) + 1)
+		var closed := range(SpeedClass.ALL.size()).filter(func(i: int) -> bool: return not SpeedClass.is_open(i))
+		Race.Records.add_medal(Net.cup_started, ids.find(race.kart.id) + 1, SpeedClass.ALL[race.engine].id)
+		for i: int in closed:
+			if SpeedClass.is_open(i):
+				_unlocked += "%s ist jetzt frei!\n" % SpeedClass.title(i)
 		if ids.find(race.kart.id) in [0, 1, 2]:
 			title = ["Du gewinnst den Pokal!", "Silber im Pokal!", "Bronze im Pokal!"][ids.find(race.kart.id)]
+		if _unlocked != "":
+			title = _unlocked.get_slice("\n", 0) if _unlocked.count("\n") == 1 else "Spiegel und 200 ccm sind frei!"
 	kit.header(title, "", UiKit.RED)
 	if not race.lap_times.is_empty():
 		var best := race.lap_times.min() as float

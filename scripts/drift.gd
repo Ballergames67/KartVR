@@ -3,9 +3,13 @@ class_name Drift
 ## Wer den Winkel mit leichtem Gegenlenken hält, sammelt Ladung für einen Schub am Ende.
 
 ## Bereich des Driftwinkels (Radiant), in dem sich Ladung sammelt
-const GOOD := Vector2(0.14, 0.8)
+const GOOD := Vector2(0.14, 0.85)
 ## Darüber dreht man sich ein und die Ladung ist weg.
-const TOO_FAR := 0.95
+const TOO_FAR := 1.05
+## Ab hier wehrt sich das Heck, je weiter, desto mehr. Das lässt Zeit zum Gegenlenken.
+const EDGE := 0.65
+## Ab hier warnen die Controller: gleich dreht man sich ein.
+const WARN := 0.82
 const START := 0.2
 const MIN_SPEED := 10.0
 ## Sekunden Ladung für die drei Stufen
@@ -57,7 +61,11 @@ func update(delta: float, pressed: bool, allowed: bool, steer: float, speed: flo
 	var slip := angle * side
 	var inward := steer * side
 	# Der erste Moment stellt das Heck quer, danach zieht es sich von allein weiter ein.
-	slip += (0.75 * inward + 0.5 * (slip - 0.3) + 0.12 + 2.5 * maxf(0.0, START - slip) * float(charge < 0.3)) * delta
+	# Gegenlenken greift stärker als Einschlagen.
+	var pull := (0.6 if inward > 0.0 else 1.1) * inward + 0.3 * (slip - 0.3) + 0.1 + 2.5 * maxf(0.0, START - slip) * float(charge < 0.3)
+	if pull > 0.0:
+		pull *= lerpf(1.0, 0.45, clampf(inverse_lerp(EDGE, TOO_FAR, slip), 0.0, 1.0))
+	slip += pull * delta
 	angle = maxf(slip, 0.0) * side
 	if slip > TOO_FAR:
 		side = 0
@@ -76,8 +84,10 @@ func update(delta: float, pressed: bool, allowed: bool, steer: float, speed: flo
 
 
 ## Wie schnell sich die Fahrtrichtung dreht (Anteil der schnellsten Drehung, positiv = links).
+## Je weiter das Heck steht, desto enger die Kurve: Eine Wendel hält man bei vollem Tempo mit gut 0,45 Winkel und leichtem Gegenlenken.
 func turn(steer: float) -> float:
-	return side * clampf(0.12 + 0.9 * absf(angle) + 0.5 * steer * side, 0.0, 1.2)
+	var inward := steer * side
+	return side * clampf(0.02 + 1.72 * absf(angle) + (0.5 if inward > 0.0 else 0.8) * inward, 0.0, 1.3)
 
 
 ## Sekunden Schub für die gesammelte Ladung, 0 wenn sie nicht reicht.

@@ -47,7 +47,7 @@ static func make(track: Track, p_from: float, p_to: float, p_side: float, p_kind
 	var join := _soften(-b.basis.z, way)
 	var pull := minf(long * 0.36, 30.0)
 	var across := way.normalized().cross(Vector3.UP)
-	var sway := minf(long * 0.03, 2.0)
+	var sway := minf(long * 0.03, 2.0) * (-1.0 if track.mirrored else 1.0)
 	var fine := PackedVector3Array()
 	for i in 121:
 		var t := i / 120.0

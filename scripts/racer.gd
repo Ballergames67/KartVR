@@ -13,8 +13,18 @@ const SAFE_TIME := 1.5
 const HIT_TIMES := {Items.FROST: 1.9, Items.WHIRL: 1.5, Items.GLOVE: 0.8, Items.HOMING: 1.5, Items.DYNAMITE: 1.5, Items.RAINBOW: 1.0, Items.ROCKET: 1.0, HAZARD: 1.0}
 ## Boxhandschuh: seitliches Tempo, das in einer halben Sekunde abklingt. Vor einer offenen Kante stärker.
 const SHOVE := 22.0
+## Tempo hier und in VEHICLES gilt für 100 ccm, die anderen Klassen rechnet SpeedClass um.
 ## Kleiner Schub nach Drift und Windschatten
 const KICK_SPEED := 26.0
+## Beschleunigung aus dem Stand und kurz vor dem Zieltempo. Unten viel Kraft: Wer steht, kommt schnell wieder in Fahrt.
+const TURBO_PULL := Vector2(65.0, 24.0)
+const KICK_PULL := Vector2(40.0, 16.0)
+const ROCKET_PULL := Vector2(60.0, 30.0)
+const GPS_PULL := Vector2(24.0, 14.0)
+## Ohne Schub: Vielfaches der Beschleunigung aus VEHICLES
+const GAS_PULL := Vector2(2.0, 0.85)
+## Mit Regenbogen zieht das Fahrzeug stärker an.
+const RAINBOW_PULL := 2.0
 ## Rakete: Dauer und Tempo, wenn man als Zweiter oder als Letzter zündet
 const ROCKET_TIME := Vector2(1.6, 4.5)
 const ROCKET_SPEED := Vector2(32.0, 46.0)
@@ -203,7 +213,7 @@ func kick(seconds: float) -> void:
 func start_rocket() -> void:
 	var behind := clampf(float(race.place_of(self) - 2) / maxf(race.racers.size() - 2, 1.0), 0.0, 1.0)
 	rocket_left = lerpf(ROCKET_TIME.x, ROCKET_TIME.y, behind)
-	rocket_speed = lerpf(ROCKET_SPEED.x, ROCKET_SPEED.y, behind)
+	rocket_speed = SpeedClass.boosted(lerpf(ROCKET_SPEED.x, ROCKET_SPEED.y, behind))
 	gps_left = 0.0
 	shrink_left = 0.0
 
@@ -224,12 +234,18 @@ func untouchable() -> bool:
 
 ## Tempo der Rakete, 0 wenn keine läuft. Am Ende läuft sie sanft aus.
 func rocket_pace() -> float:
-	return lerpf(KICK_SPEED, rocket_speed, smoothstep(0.0, 0.6, rocket_left)) if rocket_left > 0.0 else 0.0
+	return lerpf(SpeedClass.boosted(KICK_SPEED), rocket_speed, smoothstep(0.0, 0.6, rocket_left)) if rocket_left > 0.0 else 0.0
 
 
 ## Bremst oder beschleunigt das normale Höchsttempo.
 func pace_factor() -> float:
-	return (RAINBOW_PACE if rainbow_left > 0.0 else 1.0) * (SHRINK if shrink_left > 0.0 else 1.0) * (OIL_PACE if oil_left > 0.0 else 1.0)
+	# Auch der Regenbogen bringt in jeder Klasse gleich viel dazu.
+	return (1.0 + (RAINBOW_PACE - 1.0) / SpeedClass.pace() if rainbow_left > 0.0 else 1.0) * (SHRINK if shrink_left > 0.0 else 1.0) * (OIL_PACE if oil_left > 0.0 else 1.0)
+
+
+## Beschleunigung bei diesem Tempo, siehe TURBO_PULL und die anderen.
+static func pull(strength: Vector2, now: float, goal: float) -> float:
+	return lerpf(strength.x, strength.y, clampf(now / maxf(goal, 1.0), 0.0, 1.0)) * SpeedClass.pace()
 
 
 # --- Hupe ---
@@ -360,7 +376,7 @@ func _on_cut_landing() -> void:
 
 ## Tempo für den Sprung. GPS und Rakete, noch auf dem Weg gezündet, bringen einen sicher hinüber.
 func _can_leap() -> bool:
-	return speed >= Cut.LEAP_SPEED or _cut_air or gps_left > 0.0 or rocket_left > 0.0
+	return speed >= SpeedClass.boosted(Cut.LEAP_SPEED) or _cut_air or gps_left > 0.0 or rocket_left > 0.0
 
 
 ## Höhe über dem Weg: Rampe und Sprung.

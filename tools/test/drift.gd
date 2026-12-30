@@ -45,6 +45,7 @@ func _ready() -> void:
 	await get_tree().process_frame
 	GameSettings.sound = false; GameSettings.music = 0
 	var a := OS.get_cmdline_user_args()
+	Net.engine = int(a[1]) if a.size() > 1 else 1
 	for t in range(int(a[0]), 40, 13):
 		var line := ""
 		for how in ["normal", "gegenlenken", "nur einschlagen"]: line += await lap(t, how) + " | "

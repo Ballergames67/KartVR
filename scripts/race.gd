@@ -49,6 +49,8 @@ var _mirror_off := false
 var _thinned := false
 ## Auswahl, mit der das Feld aufgestellt wurde.
 var built := ""
+## Klasse dieses Rennens, siehe SpeedClass
+var engine := SpeedClass.STANDARD
 var laps := 3
 var teams := false
 ## true, sobald man wirklich losfahren will. Davor steht die Szene nur als Hintergrund hinter dem Menü.
@@ -66,6 +68,12 @@ var _known := false # Gab es für diese Strecke schon vor dem Rennen eine beste 
 var _lap_start := 0.0
 var _lap_record := false
 var _status_wait := 0.0
+
+
+## Noch vor der Strecke, die sich danach richtet.
+func _enter_tree() -> void:
+	engine = Net.engine
+	SpeedClass.running = engine
 
 
 func _ready() -> void:
@@ -97,7 +105,7 @@ func begin() -> void:
 
 ## Fasst alles zusammen, was das Startfeld bestimmt.
 static func signature() -> String:
-	return str([Net.track_index, Net.bot_count(), Net.level, Net.laps, Net.teams, Net.players])
+	return str([Net.track_index, Net.bot_count(), Net.level, Net.engine, Net.laps, Net.teams, Net.players])
 
 
 ## Bots vorn, Spieler dahinter.
@@ -301,15 +309,16 @@ func _process(delta: float) -> void:
 func _time_laps() -> void:
 	if countdown > 0.0 or over or lap_times.size() >= laps or kart.lap() <= lap_times.size() + 1:
 		return
+	var kind: String = SpeedClass.ALL[engine].id
 	if lap_times.is_empty():
-		_known = Records.best(track.spec.id) > 0.0
+		_known = Records.best(track.spec.id, "runde", kind) > 0.0
 	var seconds := race_time - _lap_start
 	_lap_start = race_time
 	lap_times.append(seconds)
-	_lap_record = Records.add(track.spec.id, "runde", seconds) and _known
+	_lap_record = Records.add(track.spec.id, "runde", seconds, kind) and _known
 	new_record = new_record or _lap_record
 	if lap_times.size() == laps:
-		new_record = Records.add(track.spec.id, "rennen%d" % laps, race_time) or new_record
+		new_record = Records.add(track.spec.id, "rennen%d" % laps, race_time, kind) or new_record
 	elif lap_times.size() + 1 < laps:
 		say("%s\n%s" % ["REKORD!" if _lap_record else "Runde %d" % kart.lap(), _lap_note()], 2.0)
 

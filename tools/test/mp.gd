@@ -12,7 +12,7 @@ func _ready() -> void:
 		get_tree().change_scene_to_file.call_deferred("res://scenes/main.tscn")
 		return
 	await secs(1.0)
-	Net.bots = 3; Net.choice = 0; Net.laps = 5; Net.level = 1; Net.cup = -1; Net.teams = false
+	Net.bots = 3; Net.choice = 0; Net.laps = 5; Net.level = 1; Net.engine = 3 if host else 0; Net.cup = -1; Net.teams = false
 	if host: say("Lobby %s" % Net.host())
 	else: await secs(1.0); Net.join("127.0.0.1")
 	var n := 0
@@ -24,7 +24,7 @@ func _ready() -> void:
 	var race = Net.race
 	var k = race.kart
 	var other = race.racers.filter(func(r): return r.id > 0 and r != k)[0]
-	say("Rennen läuft, Fahrer %d" % race.racers.size())
+	say("Rennen läuft, Fahrer %d, Klasse %s, gespiegelt %s, zweite Ecke x %.0f" % [race.racers.size(), SpeedClass.title(race.engine), race.track.mirrored, race.track.spec.points[2].x])
 	for r in race.racers: if r is Rival: r.skill = r.skill.duplicate(); r.skill.item = Vector2(999, 999)
 	if host:
 		k.item = Items.CLOUD; k.item_uses = 1; await secs(1.5)

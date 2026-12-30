@@ -463,10 +463,49 @@ static func title(index: int) -> String:
 
 
 ## Verlauf und Aussehen zusammen.
-static func spec(index: int) -> Dictionary:
+static func spec(index: int, mirrored := false) -> Dictionary:
 	var entry := ALL[index]
 	var whole := entry.merged(TrackLooks.look(entry.id), true).merged(TrackExtras.of(entry.id), true).merged(_shape(entry.id), true)
-	return _grown(whole, whole.get("grow", 1.0))
+	whole = _grown(whole, whole.get("grow", 1.0))
+	return _mirrored(whole) if mirrored else whole
+
+
+## Ecken für den Plan im Menü
+static func corners(index: int, mirrored := false) -> Array:
+	return ALL[index].points.map(_flip_corner) if mirrored else ALL[index].points
+
+
+static func _flip_corner(c: Vector4) -> Vector4:
+	return Vector4(-c.x, c.y, c.z, c.w)
+
+
+## Vertauscht links und rechts. Modelle und Schriften bleiben, wie sie sind, nur ihre Plätze wechseln die Seite.
+static func _mirrored(spec_: Dictionary) -> Dictionary:
+	spec_.points = spec_.points.map(_flip_corner)
+	spec_.pads = spec_.pads.map(func(pad: Vector2) -> Vector2: return Vector2(pad.x, -pad.y))
+	# In diesen Listen steht die Seite an dritter Stelle.
+	for key: String in ["drops", "cuts"]:
+		spec_[key] = spec_.get(key, []).map(func(entry: Array) -> Array:
+			var moved := entry.duplicate()
+			moved[2] = -moved[2]
+			return moved)
+	spec_.marks = spec_.get("marks", []).map(func(mark: Array) -> Array:
+		var moved := mark.duplicate()
+		moved[1] = -moved[1]
+		moved[4] = -moved[4]
+		return moved)
+	for key: String in ["bridges", "tunnels"]:
+		spec_[key] = spec_.get(key, []).map(func(zone: Array) -> Array:
+			return [Rect2(Vector2(-zone[0].end.x, zone[0].position.y), zone[0].size), zone[1]] if zone[0] is Rect2 else zone)
+	# Loopings, Wendeln und Trichter gehen ohne Angabe nach rechts, Steilkurven richten sich nach der Straße.
+	spec_.stunts = spec_.get("stunts", []).map(func(stunt: Array) -> Array:
+		if stunt[0] == Stunt.BANK:
+			return stunt
+		var extras: Dictionary = stunt[2] if stunt.size() > 2 else {}
+		return [stunt[0], stunt[1], extras.merged({side = -extras.get("side", 1.0)}, true)])
+	spec_.light = spec_.light.duplicate()
+	spec_.light[4] *= Vector3(1, -1, 1)
+	return spec_
 
 
 ## Tunnel aus TrackShapes kommen zu denen der Strecke dazu.

@@ -179,7 +179,7 @@ func _process(delta: float) -> void:
 	var before := _speed
 	_speed = lerpf(_speed, speed, minf(delta * 12.0, 1.0))
 	var guess := clampf(-turned / delta / 1.1, -1.0, 1.0)
-	var fast := clampf(absf(_speed) / TOP_SPEED, 0.0, 1.0)
+	var fast := clampf(absf(_speed) / SpeedClass.boosted(TOP_SPEED), 0.0, 1.0)
 	_time += delta * (1.0 + absf(_speed) * 0.1)
 	var goal: Vector2
 	if _own:
@@ -245,7 +245,7 @@ func _feel(delta: float, velocity: Vector3, accel: float, guess: float, fast: fl
 		slip = atan2(velocity.x, maxf(-velocity.z, 0.1))
 		slip = signf(slip) * smoothstep(0.12, DRIFT, absf(slip))
 	_slip = lerpf(_slip, 0.0 if tumbling else slip, minf(delta * 8.0, 1.0))
-	var pushed := smoothstep(BOOST_SPEED.x, BOOST_SPEED.y, _speed)
+	var pushed := smoothstep(SpeedClass.boosted(BOOST_SPEED.x), SpeedClass.boosted(BOOST_SPEED.y), _speed)
 	if _racer and (_racer.boost_left > 0.0 or _racer.kick_left > 0.0):
 		pushed = 1.0
 	_boost = lerpf(_boost, 0.0 if tumbling else pushed, minf(delta * (9.0 if pushed > _boost else 3.0), 1.0))

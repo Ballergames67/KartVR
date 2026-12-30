@@ -10,7 +10,7 @@ const PORT := 24565
 const FIND_PORT := 24566
 const MAX_PLAYERS := 12
 ## Erhöhen, wenn sich Nachrichten ändern: verschiedene Stände passen dann nicht zusammen.
-const VERSION := 8
+const VERSION := 9
 const SEND_RATE := 24.0
 
 var active := false
@@ -23,6 +23,10 @@ var choice := 0
 ## Computergegner: gewünschte Zahl und Stufe (0 leicht, 1 mittel, 2 schwer).
 var bots := 7
 var level := 1
+## Klasse fürs nächste Rennen, siehe SpeedClass.ALL
+var engine := SpeedClass.STANDARD
+## Klasse, mit der der laufende Pokal begonnen hat
+var cup_engine := SpeedClass.STANDARD
 ## Teamrennen Rot (0) gegen Blau (1), team_size ist die gewünschte Größe je Team.
 var teams := false
 var team_size := 6
@@ -218,6 +222,7 @@ func leave(reason := "") -> void:
 	team_of = {1: 0}
 	scores.clear()
 	cup_tracks.clear()
+	engine = SpeedClass.allowed(engine)
 	notice = reason
 	if was_racing:
 		_reload()
@@ -269,7 +274,7 @@ func _hello(version: int, body := 0, character := 0) -> void:
 
 ## Alles, was für ein Rennen auf jedem Gerät gleich sein muss.
 func _config() -> Dictionary:
-	return {players = players, choice = choice, bots = bots, level = level, laps = laps, teams = teams, team_size = team_size,
+	return {players = players, choice = choice, bots = bots, level = level, engine = engine, laps = laps, teams = teams, team_size = team_size,
 		cup = cup, cup_tracks = cup_tracks, cup_index = cup_index, cup_started = cup_started, scores = scores, team_of = team_of, vehicles = vehicles, bodies = bodies, characters = characters}
 
 
@@ -280,6 +285,7 @@ func _apply(config: Dictionary) -> void:
 	choice = clampi(config.choice, -1, TrackList.ALL.size() - 1)
 	bots = clampi(config.bots, 0, MAX_PLAYERS - 1)
 	level = clampi(config.level, 0, 2)
+	engine = clampi(config.engine, 0, SpeedClass.ALL.size() - 1) # Der Host hat sie frei, dann dürfen alle mit.
 	laps = clampi(config.laps, 1, 5)
 	teams = config.teams
 	team_size = clampi(config.team_size, 1, 6)
@@ -337,6 +343,7 @@ func start_race() -> void:
 	scores.clear()
 	cup_index = 0
 	cup_started = cup
+	cup_engine = engine
 	cup_tracks.clear()
 	var next := choice
 	if cup >= 0:
@@ -362,6 +369,7 @@ func next_race() -> void:
 		return
 	if has_next_race():
 		cup_index += 1
+		engine = cup_engine # Ein Pokal läuft von Anfang bis Ende in einer Klasse.
 		_launch(cup_tracks[cup_index])
 	else:
 		start_race()
@@ -369,7 +377,7 @@ func next_race() -> void:
 
 ## Passt der laufende Pokal noch zur Auswahl in der Lobby?
 func cup_goes_on() -> bool:
-	return has_next_race() and cup >= 0 and cup == cup_started
+	return has_next_race() and cup >= 0 and cup == cup_started and engine == cup_engine
 
 
 ## Hält das Startfeld fest. Wer beim Laden geht, ändert es nicht mehr, sonst stünden auf jedem Gerät andere Gegner.

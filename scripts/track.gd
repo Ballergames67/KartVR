@@ -7,6 +7,8 @@ const STEP := 2.0
 const ROAD_SHADER := preload("res://shaders/road.gdshader")
 
 var spec: Dictionary
+## Links und rechts vertauscht, siehe TrackList
+var mirrored := false
 var road := 6.0       ## halbe Straßenbreite
 var wall := 10.5      ## Abstand der Bande von der Mitte, dazwischen bremst der Randstreifen
 var length := 0.0
@@ -43,6 +45,7 @@ class Spot:
 
 
 func _ready() -> void:
+	mirrored = SpeedClass.is_mirrored(SpeedClass.running)
 	load_spec(Net.track_index)
 	_surface()
 	_barrier()
@@ -56,7 +59,7 @@ func _ready() -> void:
 
 
 func load_spec(index: int, extra := {}) -> void:
-	spec = TrackList.spec(index).merged(extra, true)
+	spec = TrackList.spec(index, mirrored).merged(extra, true)
 	road = spec.road
 	wall = spec.wall
 	_build_points()
@@ -74,6 +77,9 @@ func load_spec(index: int, extra := {}) -> void:
 				return Vector2(fposmod(cut.to + 34.0, length) / length, pad.y)
 		return pad)
 	hazard_spots = Hazards.plan(self)
+	if mirrored:
+		for spot in hazard_spots:
+			spot.side = -spot.side
 	_gaps = Hazards.gaps(hazard_spots)
 
 
@@ -349,11 +355,12 @@ func _measure_room() -> void:
 ## Ringe, Rampen und Turbofelder: aus der Lage berechnet, damit sie auf jedem Gerät gleich stehen.
 func _place_boosts(ride: Ride) -> void:
 	var seed_ := float(rides.find(ride)) * 1.7 + float(hash(spec.id) % 100) * 0.1
+	var hand := -1.0 if mirrored else 1.0
 	var k := 0
 	if ride.mode == Ride.JET:
 		var at := ride.from + 40.0
 		while at < ride.to - 48.0:
-			var side := 1.0 if k % 2 == 0 else -1.0
+			var side := hand if k % 2 == 0 else -hand
 			var wide := minf(wall_at(at), ride.half) * 0.42
 			if k % 3 == 2:
 				ride.pads.append(Vector2(at, side * wide * 0.6))
@@ -365,7 +372,7 @@ func _place_boosts(ride: Ride) -> void:
 	var along := ride.from + 30.0
 	while along < ride.to - 30.0:
 		var room := room_at(along)
-		var side := sin(k * 1.15 + seed_) * wall_at(along) * 0.6
+		var side := hand * sin(k * 1.15 + seed_) * wall_at(along) * 0.6
 		var high := sin(k * 0.85 + seed_ * 2.0) * 0.8
 		ride.rings.append(Vector3(along, side, high * (room.y if high > 0.0 else room.x)))
 		along += 21.0

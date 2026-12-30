@@ -13,6 +13,8 @@ const LEVELS: Array[Dictionary] = [
 
 var top_speed := 20.0
 var skill: Dictionary
+## Schneller unterwegs verlieren auch die Gegner in Kurven mehr.
+var _corner := 1.0
 var _habit := 0.0       ## eigene Vorliebe für eine Fahrbahnseite
 var _lane := 0.0
 ## Ziel über der Linie, in Flugzeug und U-Boot
@@ -33,7 +35,8 @@ var _horn_ready := 0.0 ## Rennzeit, ab der wieder gehupt wird
 func setup_rival(index: int, count: int, color: Color, number: int) -> void:
 	skill = LEVELS[Net.level]
 	# Die Langsamen starten vorn, sonst ist das Feld nach einer Kurve weg.
-	top_speed = lerpf(skill.speed.x, skill.speed.y, (index + 0.5) / count)
+	top_speed = lerpf(skill.speed.x, skill.speed.y, (index + 0.5) / count) * SpeedClass.pace()
+	_corner = SpeedClass.pace() ** 2
 	_habit = (fmod(index * 0.618, 1.0) - 0.5) * race.track.road
 	_lane = lateral
 	_think = index * 0.03
@@ -58,31 +61,33 @@ func _process(real_delta: float) -> void:
 			kick(randf_range(0.4, 0.9))
 	if race.can_drive(self) or finish_place > 0:
 		var gap := _rubber_band()
-		target = top_speed + clampf(gap * 0.05, -skill.wait, skill.catch_up)
+		target = top_speed + clampf(gap * 0.05, -skill.wait, skill.catch_up) * SpeedClass.pace()
 		target *= Ride.PACE[mode]
-		target -= absf(track.bend_at(distance + 9.0)) * skill.corner * (1.0 if mode == Ride.CAR else 0.5)
+		target -= absf(track.bend_at(distance + 9.0)) * skill.corner * _corner * (1.0 if mode == Ride.CAR else 0.5)
 		if finish_place > 0:
 			target = 12.0
 		elif rocket_left > 0.0:
 			target = rocket_pace()
 		elif boost_left > 0.0:
-			target = 30.0 * minf(pace_factor(), 1.0)
+			target = SpeedClass.boosted(30.0) * minf(pace_factor(), 1.0)
 		elif gps_left > 0.0:
-			target = maxf(target, VEHICLES[vehicle].top)
+			target = maxf(target, VEHICLES[vehicle].top * SpeedClass.pace())
 		elif kick_left > 0.0:
-			target = maxf(target, KICK_SPEED - 1.0) * minf(pace_factor(), 1.0)
+			target = maxf(target, SpeedClass.boosted(KICK_SPEED - 1.0)) * minf(pace_factor(), 1.0)
 		else:
 			target *= pace_factor()
-	var rate := 9.0 if target > speed else 26.0
+	var rate := 26.0
 	if rocket_left > 0.0:
-		rate = 34.0
+		rate = pull(ROCKET_PULL, speed, target)
+	elif target > speed:
+		rate = pull(TURBO_PULL if boost_left > 0.0 else KICK_PULL if kick_left > 0.0 else GAS_PULL * 9.0 * (RAINBOW_PULL if rainbow_left > 0.0 else 1.0), speed, target)
 	if spin_left > 0.0:
 		rate = 26.0 # Ein Treffer bremst Gegner so hart wie den Spieler.
 		target = minf(speed, 10.0) if hit_type == Items.GLOVE else 0.0
 		if hit_type == Items.FROST:
 			rate = 3.0
 	if cut and cut.kind == Cut.MUD and boost_left <= 0.0 and not _cut_rush:
-		target = minf(target, Cut.MUD_SPEED)
+		target = minf(target, Cut.MUD_SPEED * SpeedClass.pace())
 	speed = move_toward(speed, target, rate * delta)
 	if cut:
 		_ride_cut(delta)
@@ -156,7 +161,7 @@ func _ride_cut(delta: float) -> void:
 	_passed = null
 	# Wer springt, hält den Schwung bis hinter die Lücke.
 	if cut.kind == Cut.LEAP and cut_s < cut.gap_from() + Cut.GAP:
-		speed = maxf(speed, Cut.LEAP_SPEED + 2.0)
+		speed = maxf(speed, SpeedClass.boosted(Cut.LEAP_SPEED + 2.0))
 	cut_s += speed * delta
 	if cut_s >= cut.length:
 		distance = _cut_lap + cut.to

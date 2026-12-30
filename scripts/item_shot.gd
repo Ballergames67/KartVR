@@ -193,7 +193,7 @@ func _on_landed(spot: Track.Spot) -> void:
 		var dir := velocity.normalized()
 		if dir.length() < 0.5:
 			dir = spot.frame.basis.z * (1.0 if backwards else -1.0)
-		velocity = dir * BALL_SPEED
+		velocity = dir * SpeedClass.boosted(BALL_SPEED)
 	else:
 		velocity = Vector3.ZERO
 
@@ -222,7 +222,7 @@ func _home(delta: float) -> void:
 	if target:
 		var goal := target.global_position + Vector3.UP * 0.6
 		_face(goal)
-		global_position = global_position.move_toward(goal, HOMING_SPEED * delta)
+		global_position = global_position.move_toward(goal, SpeedClass.boosted(HOMING_SPEED) * delta)
 		offset = target.distance
 		if global_position.distance_to(goal) < 1.2 and Net.is_host():
 			_explode()
@@ -238,7 +238,8 @@ func _home(delta: float) -> void:
 	if absf(gap) < LOCK_RANGE and not own:
 		target = first
 		return
-	offset += clampf(gap + (12.0 if own else 0.0), -HOMING_SPEED * delta, HOMING_SPEED * delta)
+	var reach := SpeedClass.boosted(HOMING_SPEED) * delta
+	offset += clampf(gap + (12.0 if own else 0.0), -reach, reach)
 	lateral = move_toward(lateral, 0.0, 5.0 * delta)
 	var room := race.track.room_at(offset)
 	air = move_toward(air, clampf(first.height, -room.x, room.y) if absf(gap) < 60.0 else 0.0, 7.0 * delta)
